@@ -3433,3 +3433,25 @@ Necesita antes el Worker con `GET /v1/sessions` (`src/sessions.js` de Lead Journ
   permiso, sin respuesta o sin sesiones: sin anuncio, y el resto de la ficha sigue igual.
 - **No dar de baja `endpoints.php`** hasta que todos los sitios, incluido G-SE, tengan la 1.5.40: los anteriores lo
   siguen usando.
+
+## v1.5.41 — Envíos masivos sin duplicados y links cortos (2026-11-30)
+
+- **Envíos masivos:** si Gmail no confirma (sin respuesta o 5xx), el email pudo haber salido: queda `unknown` y **no
+  vuelve a la cola** (antes se reintentaba). Lo mismo si el proceso se corta a mitad (antes figuraba `failed`). La
+  actualización de la base (versión 4, sin cambios en las tablas) pasa a `unknown` los viejos con "Se interrumpió el
+  envío".
+- **Pausa de 15 minutos** (`oec_mail_hold`) después de uno sin confirmar, para que no quede así toda la lista. El cron
+  sigue en una hora.
+- **"Seguro no salió"** (`never_reached()`): solo los errores de cURL 5, 6, 7 y 60, o que WordPress no lo intente. Un
+  tiempo agotado (28) o un corte (35, 52, 56) es dudoso. El pedido a Gmail no sigue redirecciones. Vale también para las
+  automatizaciones: con esos errores reintentan. El mensaje de un envío dudoso ya no dice "Se reintenta".
+- **Aviso en Mi viaje** (arriba, en todas sus pantallas): los masivos sin confirmar de los últimos 30 días, hasta 50.
+  "Ya los revisé" (`mail_checked`) los pasa a `checked`; no los reenvía. El progreso los cuenta aparte, y los dos
+  estados gastan el tope diario, igual que `sending`. No figuran como enviados en la historia. Los de las
+  automatizaciones siguen en "Últimos envíos".
+- **Links cortos en el HTML:** "Ver el programa (PDF)", "Ver la formación e inscribirme" y "Terminar mi inscripción". La
+  versión de texto y el asunto llevan la dirección. Formación cerrada, sin datos o con `{inscripcion}`: "Ver la
+  formación". Solo direcciones http(s); lo demás queda como texto. WhatsApp no cambia.
+- **Corte de conexión al tocar "Enviar":** la pantalla avisa y no habilita otro envío. No evita que se repita si se
+  recarga la página y se envía de nuevo.
+- "Aquí" en lugar de "Acá" en la plantilla inicial de seguimiento.

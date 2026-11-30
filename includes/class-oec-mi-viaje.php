@@ -71,6 +71,12 @@ if (!class_exists('OEC_Mi_Viaje')) {
             return null;
         }
 
+        /** ¿Está abierta la inscripción? Si no hay datos de la formación: no. */
+        public static function is_open($f) {
+            if (!$f) return false;
+            return $f['async'] || (preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['enrollment_end']) && $f['enrollment_end'] >= current_time('Y-m-d'));
+        }
+
         /** {vencimiento}: "15 de diciembre de 2026", el día en que cierra la inscripción ('' si no tiene). */
         public static function deadline_text($fid) {
             $f = self::formation((string) $fid);
@@ -267,13 +273,13 @@ if (!class_exists('OEC_Mi_Viaje')) {
         }
 
         private static function mail_progress(array $cids) {
-            $sum = ['sent' => 0, 'pending' => 0, 'failed' => 0, 'skipped' => 0, 'errors' => []];
+            $sum = ['sent' => 0, 'pending' => 0, 'failed' => 0, 'skipped' => 0, 'unknown' => 0, 'errors' => []];
             foreach ($cids as $cid) {
                 $p = OEC_Mailer::progress((int) $cid);
-                foreach (['sent', 'pending', 'failed', 'skipped'] as $k) $sum[$k] += $p[$k];
+                foreach (['sent', 'pending', 'failed', 'skipped', 'unknown'] as $k) $sum[$k] += $p[$k];
                 $sum['errors'] = array_values(array_unique(array_merge($sum['errors'], $p['errors'])));
             }
-            return $sum;
+            return $sum + ['unsure' => OEC_Mailer::unsure()];
         }
 
         /** OEC atiende las consultas del sitio ("Equipo de Ventas de OEC" en SÍ). */
@@ -436,6 +442,10 @@ if (!class_exists('OEC_Mi_Viaje')) {
                     $info = OEC_Mailer::process(OEC_Mailer::BATCH_AJAX, 20);
                     wp_send_json_success(self::mail_progress($cids) + ['paused' => $info['paused'], 'error' => $info['error']]);
                     return;
+                case 'mail_checked':
+                    OEC_Mailer::mark_checked((array) json_decode(wp_unslash($_POST['ids'] ?? '[]'), true));
+                    wp_send_json_success(['unsure' => OEC_Mailer::unsure()]);
+                    return;
                 case 'mail_tpl':
                     $st = (int) ($_POST['stage'] ?? 0);
                     if (!isset(self::STAGES[$st])) wp_send_json_error(null, 400);
@@ -552,8 +562,11 @@ if (!class_exists('OEC_Mi_Viaje')) {
             if (class_exists('OEC_Mi_Viaje_Auto')) OEC_Mi_Viaje_Auto::queue_unsubs(); // por si quedó alguna baja sin avisar
             $brand = get_option('oec_brand_color', '#a435f0') ?: '#a435f0';
             $forms = self::formations();
-            $links = [];
-            foreach ($forms as $f) $links[$f['id']] = $f['slug'] !== '' ? home_url('/formacion/' . $f['slug']) : home_url('/');
+            $links = $labels = [];
+            foreach ($forms as $f) {
+                $links[$f['id']]  = $f['slug'] !== '' ? home_url('/formacion/' . $f['slug']) : home_url('/');
+                $labels[$f['id']] = class_exists('OEC_Mailer') ? OEC_Mailer::link_labels(self::is_open($f))['link'] : '';
+            }
             usort($forms, function ($a, $b) { return strcasecmp($a['title'], $b['title']); });
             $cfg = [
                 'ajax'     => admin_url('admin-ajax.php'),
@@ -562,10 +575,12 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 'oec'      => self::oec_attends(),
                 'migrate'  => !self::oec_attends() && !get_option('oec_mv_migrated'),
                 'links'    => $links,
+                'labels'   => $labels, // cómo se ve {link} en los emails
                 'wa'       => self::wa_messages(),
                 'auto'     => !self::oec_attends() && class_exists('OEC_Mi_Viaje_Auto'),
                 'mail'     => self::mail_templates(),
                 'gmail'    => class_exists('OEC_Mailer') && OEC_Mailer::google_email() !== '' && !OEC_Mailer::google_broken() ? OEC_Mailer::google_email() : '',
+                'unsure'   => !self::oec_attends() && class_exists('OEC_Mailer') ? OEC_Mailer::unsure() : ['total' => 0, 'rows' => []],
                 'limit'    => class_exists('OEC_Mailer') ? OEC_Mailer::daily_limit() : 400,
                 'today'    => class_exists('OEC_Mailer') ? OEC_Mailer::sent_today() : 0,
                 'config'   => admin_url('admin.php?page=oec-main#oec-gmail'),
@@ -621,6 +636,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 .oec-mv-wa p { margin: 6px 0 0; color: #50575e; font-size: 12px; }
                 .oec-mv-note-legal { color: #646970; font-size: 12px; margin: 8px 0 24px; }
                 .oec-mv-msg { padding: 28px; text-align: center; color: #646970; }
+                .oec-mv-unsure { margin: 8px 0; padding-left: 18px; list-style: disc; max-height: 160px; overflow: auto; }
                 .oec-mv-err { background: #fcf0f1; border: 1px solid #f0c4c6; color: #8a2424; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
                 .oec-mv-hist { list-style: none; margin: 0; padding: 8px 16px 16px; }
                 .oec-mv-hist li { padding: 8px 0; border-bottom: 1px solid #f0f0f1; display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
@@ -750,6 +766,29 @@ if (!class_exists('OEC_Mi_Viaje')) {
                         if (!CFG.oec && view.stage) loadList();
                     }).catch(function () { msg('No se pudo cargar. Prueba de nuevo en un rato.', 'oec-mv-err'); });
                 }
+                // Emails sin confirmar: va arriba de todo, también si el envío siguió con la pantalla cerrada.
+                var unsureBox = main.parentNode.insertBefore(el('div'), main);
+                function drawUnsure(u) {
+                    unsureBox.replaceChildren();
+                    if (!u || !u.total) return;
+                    var b = unsureBox.appendChild(el('div', { 'class': 'oec-mv-err', role: 'status' }));
+                    b.appendChild(el('strong', null, plural(u.total, 'email sin confirmar', 'emails sin confirmar') + '. '));
+                    b.appendChild(document.createTextNode('Gmail no confirmó si salieron, y por eso no se repiten. Búscalos en "Enviados" de tu Gmail. Si uno no está ahí, puedes volver a escribirle a esa persona.'));
+                    var ul = b.appendChild(el('ul', { 'class': 'oec-mv-unsure' }));
+                    u.rows.forEach(function (r) { ul.appendChild(el('li', null, [[r.first_name, r.last_name].filter(Boolean).join(' '), r.email, r.title, fmtDate(r.at)].filter(Boolean).join(' · '))); });
+                    if (u.total > u.rows.length) b.appendChild(el('p', null, 'Se muestran los ' + u.rows.length + ' más recientes.'));
+                    var ok = b.appendChild(el('button', { type: 'button', 'class': 'button' }, 'Ya los revisé'));
+                    var out = b.appendChild(el('span', { 'class': 'oec-mv-progress' }));
+                    ok.addEventListener('click', function () {
+                        ok.disabled = true; out.textContent = ' Guardando…';
+                        post({ op: 'mail_checked', ids: JSON.stringify(u.rows.map(function (r) { return Number(r.id); })) }).then(function (res) {
+                            if (!res || !res.success) throw new Error();
+                            drawUnsure(res.data.unsure);
+                        }).catch(function () { ok.disabled = false; out.textContent = ' No se pudo guardar. Prueba de nuevo.'; });
+                    });
+                }
+                drawUnsure(CFG.unsure);
+
                 var funnelBox, listBox;
                 function drawFunnel(d) {
                     main.replaceChildren();
@@ -922,7 +961,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 var draft = {};
                 function fill(tpl, p) {
                     var n = String(p.name || '').trim().split(/\s+/);
-                    var vars = { nombre: firstName(p), apellido: n.slice(1).join(' '), formacion: p.title || '', link: CFG.links[p.fid] || '', precio: '(precio para ' + ((p.country !== 'XX' && p.country) || 'su país') + ')', vencimiento: '(cierre de inscripción)' };
+                    var vars = { nombre: firstName(p), apellido: n.slice(1).join(' '), formacion: p.title || '', link: CFG.links[p.fid] ? '[' + (CFG.labels[p.fid] || 'Ver la formación') + ']' : '', precio: '(precio para ' + ((p.country !== 'XX' && p.country) || 'su país') + ')', vencimiento: '(cierre de inscripción)' };
                     return String(tpl || '').replace(/\{(nombre|apellido|formacion|link|precio|vencimiento)\}/g, function (m, k) { return vars[k]; });
                 }
                 function drawCompose(box) {
@@ -979,16 +1018,17 @@ if (!class_exists('OEC_Mi_Viaje')) {
                         post(payload('mail_send')).then(function (res) {
                             if (!res || !res.success) { send.disabled = false; test.disabled = false; out.textContent = (res && res.data && res.data.message) || 'No se pudo enviar.'; return; }
                             track(res.data.campaigns, res.data.progress, out);
-                        });
+                        }).catch(function () { out.textContent = 'No pudimos confirmar si el envío quedó en cola. Antes de repetirlo, revisa "Enviados" en tu Gmail en unos minutos.'; });
                     });
                 }
                 function track(cids, pr, out) {
                     var show = function (p) {
-                        var t = 'Enviados: ' + p.sent + (p.pending ? ' · en cola: ' + p.pending : '') + (p.failed ? ' · con error: ' + p.failed : '') + (p.skipped ? ' · de baja: ' + p.skipped : '');
+                        var t = 'Enviados: ' + p.sent + (p.pending ? ' · en cola: ' + p.pending : '') + (p.unknown ? ' · sin confirmar: ' + p.unknown : '') + (p.failed ? ' · con error: ' + p.failed : '') + (p.skipped ? ' · de baja: ' + p.skipped : '');
                         if (p.paused) t += '. Llegaste al tope de hoy: el resto sale mañana solo.';
                         if (p.error) t += '. ' + p.error;
                         if (!p.pending) t += '. ¡Listo!';
                         out.textContent = t;
+                        if (p.unsure) drawUnsure(p.unsure);
                     };
                     show(pr);
                     if (!pr.pending) return;
@@ -997,7 +1037,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                             if (!res || !res.success) { out.textContent += ' (el envío sigue solo aunque cierres esta pantalla)'; return; }
                             if (res.data.paused || res.data.error) { show(res.data); out.textContent += ' El envío sigue solo.'; return; }
                             track(cids, res.data, out);
-                        });
+                        }).catch(function () { out.textContent += ' (el envío sigue solo aunque cierres esta pantalla)'; });
                     }, 2500);
                 }
 
@@ -1103,7 +1143,8 @@ if (!class_exists('OEC_Mi_Viaje')) {
                             if (!last) last = body;
                             var prev = g.appendChild(el('div', { 'class': 'oec-mv-prev' }));
                             var redraw = function () {
-                                var v = { nombre: 'Ana', apellido: 'Pérez', formacion: '(nombre de la formación)', link: '(link a tu ficha)', brochure: '(link al brochure)', inscripcion: '(link para terminar la inscripción)', precio: '(precio para su país)', vencimiento: '(cierre de inscripción)' };
+                                var checkout = /\{inscripcion\}/.test(body.value);
+                                var v = { nombre: 'Ana', apellido: 'Pérez', formacion: '(nombre de la formación)', link: checkout ? '[Ver la formación]' : '[Ver la formación e inscribirme]', brochure: '[Ver el programa (PDF)]', inscripcion: '[Terminar mi inscripción]', precio: '(precio para su país)', vencimiento: '(cierre de inscripción)' };
                                 var fl = function (t) { return t.replace(/\{(\w+)\}/g, function (m, k) { return v[k] || m; }); };
                                 prev.replaceChildren(el('strong', null, 'Vista previa: ' + fl(subj.value)));
                                 prev.appendChild(document.createTextNode(fl(body.value)));

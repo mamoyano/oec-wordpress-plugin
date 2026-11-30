@@ -23,11 +23,15 @@
  */
 if (!class_exists('OEC_Mailer')) {
     class OEC_Mailer {
-        const DB_VERSION    = '3';
+        const DB_VERSION    = '4';
         const BATCH_CRON    = 15;   // mails por pasada de cron
         const BATCH_AJAX    = 3;    // mails por pedido del navegador
         const DAILY_DEFAULT = 400;  // Gmail gratis: ~500 destinatarios por día
         const VARS          = ['nombre', 'apellido', 'email', 'telefono', 'pais', 'formacion', 'link', 'precio', 'vencimiento', 'brochure', 'inscripcion'];
+
+        // Después de un envío sin confirmar se espera: si Gmail está caído, la lista no queda toda sin confirmar.
+        const HOLD          = 15 * MINUTE_IN_SECONDS;
+        const HOLD_MSG      = 'Gmail no confirmó un email. Puede haber salido, así que no se repite. Los que faltan salen más tarde.';
 
         /** Cómo terminó el último send(): 'sent', 'not_sent' (seguro no salió) o 'unknown' (no se sabe: no repetir). */
         public static $outcome = 'not_sent';
@@ -109,6 +113,10 @@ if (!class_exists('OEC_Mailer')) {
                 $wpdb->query('UPDATE ' . self::t('queue') . " SET status = 'skipped', error = 'Envío anterior cancelado' WHERE status IN ('queued', 'sending')");
                 wp_clear_scheduled_hook('oec_mail_tick');
                 foreach (['oec_gmail_user', 'oec_gmail_pass', 'oec_gmail_pass_at', 'oec_gmail_port', 'oec_gmail_name', 'oec_mail_last_error'] as $o) delete_option($o);
+            }
+            if ($installed && version_compare($installed, '4', '<')) {
+                // v1.5.41: los que se cortaron a mitad figuraban como fallidos, pero pudieron haber salido.
+                $wpdb->query('UPDATE ' . self::t('queue') . " SET status = 'unknown' WHERE status = 'failed' AND error = 'Se interrumpió el envío'");
             }
             update_option('oec_mail_db_version', self::DB_VERSION);
         }
@@ -277,13 +285,17 @@ if (!class_exists('OEC_Mailer')) {
                 if (is_wp_error($token)) return $token->get_error_message();
                 $res = wp_remote_post('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', [
                     'timeout' => 30,
+                    'redirection' => 0, // si siguiera una, un error del segundo destino parecería "seguro no salió"
                     'headers' => ['Authorization' => 'Bearer ' . $token, 'Content-Type' => 'application/json'],
                     'body'    => wp_json_encode(['raw' => $raw]),
                 ]);
                 // Sin respuesta o con un error de Gmail (5xx), el email pudo haber salido igual.
+                if (is_wp_error($res) && self::never_reached($res)) return 'No se pudo hablar con Gmail en este momento. Se reintenta más tarde.';
                 $code = is_wp_error($res) ? 0 : (int) wp_remote_retrieve_response_code($res);
-                if (!$code || $code >= 500) self::$outcome = 'unknown';
-                if (is_wp_error($res)) return 'No se pudo hablar con Gmail en este momento. Se reintenta más tarde.';
+                if (!$code || $code >= 500) {
+                    self::$outcome = 'unknown';
+                    return 'Gmail no confirmó si el email salió.';
+                }
                 if ($code === 200) { self::$outcome = 'sent'; return ''; }
                 if ($code === 401) { delete_transient('oec_google_access'); continue; }
                 $msg = (string) (json_decode(wp_remote_retrieve_body($res), true)['error']['message'] ?? '');
@@ -296,6 +308,16 @@ if (!class_exists('OEC_Mailer')) {
                 return 'Gmail no aceptó el envío' . ($msg !== '' ? ': ' . $msg : '') . '.';
             }
             return 'Gmail no aceptó el envío.';
+        }
+
+        /**
+         * ¿Falló antes de llegar a Gmail? Solo lo que pasa antes de mandarle el email: no resolver el servidor o el
+         * proxy (5, 6), conexión rechazada (7), certificado (60), o que WordPress ni lo intente. Un tiempo agotado (28)
+         * o un corte (35, 52, 56) puede pasar después: no cuenta.
+         */
+        private static function never_reached($error) {
+            return $error->get_error_code() === 'http_request_not_executed'
+                || preg_match('/^cURL error (5|6|7|60):/', $error->get_error_message()) === 1;
         }
 
         public static function ajax_test() {
@@ -347,11 +369,32 @@ if (!class_exists('OEC_Mailer')) {
             return mb_convert_case(mb_strtolower($s), MB_CASE_TITLE, 'UTF-8');
         }
 
-        private static function replace_vars($tpl, array $vars, $escape) {
-            return preg_replace_callback('/\{(' . implode('|', self::VARS) . ')\}/u', function ($m) use ($vars, $escape) {
+        /** $links: en el HTML, el texto corto de cada variable que es un link ([variable => texto]). */
+        private static function replace_vars($tpl, array $vars, $escape, array $links = []) {
+            return preg_replace_callback('/\{(' . implode('|', self::VARS) . ')\}/u', function ($m) use ($vars, $escape, $links) {
                 $v = (string) ($vars[$m[1]] ?? '');
+                if ($escape && isset($links[$m[1]]) && ($url = self::web_url($v)) !== '') {
+                    return '<a href="' . esc_url($url) . '" style="color:#1d4ed8;text-decoration:underline;">' . esc_html($links[$m[1]]) . '</a>';
+                }
                 return $escape ? esc_html($v) : $v;
             }, $tpl);
+        }
+
+        /** La dirección, si es un link web; si no, '' (por ejemplo, "{brochure}" en un envío masivo queda como está). */
+        private static function web_url($v) {
+            return preg_match('#^https?://[^\s<>"\']+$#i', $v) ? $v : '';
+        }
+
+        /**
+         * El texto de cada link (v1.5.41). Una formación cerrada, o de la que no se sabe, no invita a inscribirse. Si el
+         * email lleva {inscripcion}, ese es el link para inscribirse.
+         */
+        public static function link_labels($open) {
+            return [
+                'link'        => $open ? 'Ver la formación e inscribirme' : 'Ver la formación',
+                'brochure'    => 'Ver el programa (PDF)',
+                'inscripcion' => 'Terminar mi inscripción',
+            ];
         }
 
         public static function unsub_url($email) {
@@ -377,7 +420,9 @@ if (!class_exists('OEC_Mailer')) {
             }
             $subject = wp_strip_all_tags(self::replace_vars($campaign['subject'], $vars, false));
             $text    = self::replace_vars($campaign['body'], $vars, false);
-            $body    = make_clickable(wpautop(self::replace_vars(esc_html($campaign['body']), $vars, true)));
+            $checkout = self::web_url($vars['inscripcion']) !== '' && strpos($campaign['body'], '{inscripcion}') !== false;
+            $labels  = self::link_labels(!$checkout && class_exists('OEC_Mi_Viaje') && OEC_Mi_Viaje::is_open(OEC_Mi_Viaje::formation($campaign['training_uid'] ?? '')));
+            $body    = make_clickable(wpautop(self::replace_vars(esc_html($campaign['body']), $vars, true, $labels)));
             $unsub   = self::unsub_url($c['email']);
             $from    = self::from_name();
             $html = '<!doctype html><html><body style="margin:0;padding:0;">'
@@ -499,9 +544,27 @@ if (!class_exists('OEC_Mailer')) {
                 'sent'    => $n('sent'),
                 'pending' => $n('queued') + $n('sending'),
                 'failed'  => $n('failed'),
+                'unknown' => $n('unknown') + $n('checked'),
                 'skipped' => $n('skipped'),
                 'errors'  => $errors,
             ];
+        }
+
+        /** Los emails sin confirmar de los últimos 30 días que el socio no revisó: ['total' => n, 'rows' => hasta 50]. */
+        public static function unsure() {
+            global $wpdb;
+            $where = $wpdb->prepare("q.status = 'unknown' AND q.sent_at >= %s", gmdate('Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS));
+            $rows  = $wpdb->get_results('SELECT q.id, q.email, q.first_name, q.last_name, q.sent_at AS at, COALESCE(c.training_title, \'\') AS title FROM '
+                . self::t('queue') . ' q LEFT JOIN ' . self::t('campaigns') . " c ON c.id = q.campaign_id WHERE $where ORDER BY q.id DESC LIMIT 50", ARRAY_A);
+            return ['total' => (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::t('queue') . " q WHERE $where"), 'rows' => $rows ?: []];
+        }
+
+        /** El socio los buscó en "Enviados": dejan de aparecer en el aviso. No se reenvían. */
+        public static function mark_checked(array $ids) {
+            global $wpdb;
+            $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', $ids)))), 0, 100);
+            if (!$ids) return;
+            $wpdb->query($wpdb->prepare('UPDATE ' . self::t('queue') . " SET status = 'checked' WHERE status = 'unknown' AND id IN (" . implode(',', array_fill(0, count($ids), '%d')) . ')', $ids));
         }
 
         // === COLA ===========================================================
@@ -522,8 +585,8 @@ if (!class_exists('OEC_Mailer')) {
         public static function sent_today() {
             global $wpdb;
             $since = self::today_start_utc();
-            $n = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . self::t('queue') . " WHERE status = 'sent' AND sent_at >= %s", $since));
-            // El tope es uno solo: cuentan también los de las automatizaciones.
+            $n = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . self::t('queue') . " WHERE status IN ('sent', 'sending', 'unknown', 'checked') AND sent_at >= %s", $since));
+            // Los que no se sabe si salieron también gastan el tope. Es uno solo: cuentan los de las automatizaciones.
             return $n + (class_exists('OEC_Mi_Viaje_Auto') ? OEC_Mi_Viaje_Auto::sent_since($since) : 0);
         }
 
@@ -550,11 +613,15 @@ if (!class_exists('OEC_Mailer')) {
             global $wpdb;
             $q = self::t('queue');
             // "Enviando" hace más de 10 min: se cortó a mitad. No se reintenta (podría haber salido).
-            $wpdb->query($wpdb->prepare("UPDATE $q SET status = 'failed', error = 'Se interrumpió el envío' WHERE status = 'sending' AND sent_at < %s", gmdate('Y-m-d H:i:s', time() - 600)));
+            $wpdb->query($wpdb->prepare("UPDATE $q SET status = 'unknown', error = 'Se interrumpió el envío' WHERE status = 'sending' AND sent_at < %s", gmdate('Y-m-d H:i:s', time() - 600)));
 
             $remaining = (int) $wpdb->get_var("SELECT COUNT(*) FROM $q WHERE status = 'queued'");
             if ($remaining > 0 && (self::google_email() === '' || self::google_broken())) {
                 return ['remaining' => $remaining, 'paused' => false, 'error' => 'Conecta tu cuenta de Google en OEC → Configuración para seguir enviando.'];
+            }
+            wp_cache_delete('oec_mail_hold', 'options');
+            if ($remaining > 0 && (int) get_option('oec_mail_hold', 0) > time()) {
+                return ['remaining' => $remaining, 'paused' => false, 'error' => self::HOLD_MSG];
             }
             $start     = microtime(true);
             $budget    = self::daily_limit() - self::sent_today();
@@ -599,6 +666,12 @@ if (!class_exists('OEC_Mailer')) {
                     $budget--;
                     // Mi viaje anota el email en la historia de la persona.
                     do_action('oec_mail_sent', $row, $campaign, $subject);
+                } elseif (self::$outcome === 'unknown') {
+                    // Pudo haber salido: no vuelve a la cola. El resto espera.
+                    $wpdb->update($q, ['status' => 'unknown', 'error' => mb_substr($err, 0, 250)], ['id' => $row['id']]);
+                    update_option('oec_mail_last_error', ['message' => $err, 'at' => time()], false);
+                    update_option('oec_mail_hold', time() + self::HOLD, false);
+                    return ['remaining' => $remaining, 'paused' => false, 'error' => self::HOLD_MSG];
                 } elseif ($permanent) {
                     $wpdb->update($q, ['status' => 'failed', 'error' => mb_substr($err, 0, 250)], ['id' => $row['id']]);
                 } else {
@@ -641,7 +714,7 @@ if (!class_exists('OEC_Mailer')) {
                 'seguimiento' => [
                     'name'    => 'Seguimiento de interesados',
                     'subject' => '{nombre}, ¿te quedó alguna duda sobre {formacion}?',
-                    'body'    => "Hola {nombre}:\n\nVimos que te interesaste en {formacion} y queríamos saber si te quedó alguna duda.\n\nAcá tienes toda la información y la inscripción:\n{link}\n\nSi prefieres, responde este email y te ayudamos.\n\n¡Saludos!",
+                    'body'    => "Hola {nombre}:\n\nVimos que te interesaste en {formacion} y queríamos saber si te quedó alguna duda.\n\nAquí tienes toda la información y la inscripción:\n{link}\n\nSi prefieres, responde este email y te ayudamos.\n\n¡Saludos!",
                 ],
             ];
         }
