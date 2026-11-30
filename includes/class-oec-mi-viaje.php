@@ -1076,7 +1076,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                         var lab = box.appendChild(el('label', { 'class': 'oec-mv-switch' }));
                         var on = lab.appendChild(el('input', { type: 'checkbox' })); on.checked = keep && keep[f.key] ? keep[f.key].on : f.on;
                         if (!f.on && (!CFG.gmail || !d.ready)) on.disabled = true;
-                        lab.appendChild(document.createTextNode('Prendida (vale para las consultas que entren desde que la prendes)'));
+                        lab.appendChild(document.createTextNode('Prendida (vale para ' + (f.key === 'recovery' ? 'las inscripciones que empiecen' : 'las consultas que entren') + ' desde que la prendes)'));
                         var fields = {}, last = null, out;
                         var payload = function (op, extra) {
                             var steps = {};
@@ -1094,7 +1094,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                             if (!last) last = body;
                             var prev = g.appendChild(el('div', { 'class': 'oec-mv-prev' }));
                             var redraw = function () {
-                                var v = { nombre: 'Ana', apellido: 'Pérez', formacion: '(nombre de la formación)', link: '(link a tu ficha)', brochure: '(link al brochure)', precio: '(precio para su país)', vencimiento: '(cierre de inscripción)' };
+                                var v = { nombre: 'Ana', apellido: 'Pérez', formacion: '(nombre de la formación)', link: '(link a tu ficha)', brochure: '(link al brochure)', inscripcion: '(link para terminar la inscripción)', precio: '(precio para su país)', vencimiento: '(cierre de inscripción)' };
                                 var fl = function (t) { return t.replace(/\{(\w+)\}/g, function (m, k) { return v[k] || m; }); };
                                 prev.replaceChildren(el('strong', null, 'Vista previa: ' + fl(subj.value)));
                                 prev.appendChild(document.createTextNode(fl(body.value)));

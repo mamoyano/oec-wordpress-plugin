@@ -3388,3 +3388,20 @@ Etapa 3, parte 2 (`docs/socios-herramientas.md` de Lead Journey). Necesita antes
 - **Automatizaciones:** guardar una no pierde lo que está sin guardar en la otra. Cada una ofrece sus variables.
 - **Arreglos:** "Aquí tienes" y "Aquí ves" en lugar de "Acá" (los textos ya guardados no cambian), y el recuadro vacío
   arriba de la lista (`display: grid` pisaba `hidden`).
+
+## v1.5.38 — Mi viaje: "Recuperación de checkout" (2026-11-30)
+
+Etapa 3, parte 3 (`docs/socios-herramientas.md` de Lead Journey). Necesita antes el Worker con la migración 0049.
+
+- **Automatización "Recuperación de checkout"** (flujo `recovery`), apagada por defecto. A quien empieza a pagar en el
+  subdominio del socio y no termina, le escribe el socio: a la hora y al día siguiente. Si está apagada, escribe OEC.
+- **Nunca los dos.** De quién es cada orden lo decide Lead Journey (`src/partner-orders.js`), no el plugin. Antes de
+  retirar el primer email puede pasar a OEC (3 horas sin retirarlo, apagada, sin Gmail o pago manual). Después, no.
+- **`{inscripcion}`:** el checkout en el subdominio del socio. Viene en el envío (`checkout`) y tiene que ser `https://`.
+  Los dos emails lo tienen que llevar; los de las otras automatizaciones no lo aceptan. En un envío masivo queda como
+  está escrito.
+- Antes de enviar se mira que la inscripción no haya cerrado (no aplica a las asincrónicas ni si no tiene fecha).
+- Con el recupero prendido, Lead Journey visita `wp-cron.php` una vez por hora si el sitio lleva más de una hora sin
+  comunicarse (la orden le toca al socio solo si se comunicó en las últimas 2 horas).
+- **Prueba de versiones en los scripts:** con `pipefail`, `git show … | grep -q` puede fallar (SIGPIPE, código 141).
+  Guardar la salida en un archivo y buscar ahí.

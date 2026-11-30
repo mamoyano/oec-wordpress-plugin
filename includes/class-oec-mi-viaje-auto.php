@@ -47,6 +47,20 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
                 ],
                 'vars'  => ['nombre', 'apellido', 'formacion', 'link', 'precio', 'vencimiento'],
             ],
+            // v1.5.38. {inscripcion}: el checkout en el subdominio del socio (lo manda Lead Journey con el envío).
+            'recovery' => [
+                'name'  => 'Recuperación de checkout',
+                'desc'  => 'Cuando alguien empieza a inscribirse en tu checkout y no termina de pagar, le escribes tú: a la hora y al día siguiente, en horario de día para la persona. Si está apagada, le escribe OEC; nunca los dos. OEC también la sigue si tu sitio no se comunica o no envía el primer email en 3 horas, si se desconecta tu Gmail, o si ya le estaba escribiendo. Los pagos manuales o informados los sigue OEC. Si la persona elige uno después de que tu sitio tomó el primer email, ya no se le escribe más. Se corta si paga, se da de baja, cierra la inscripción o marcas "Se inscribió" o "No le interesa".',
+                'steps' => [
+                    1 => ['label' => 'A la hora: ¿te quedó alguna duda?', 'need' => '{inscripcion}',
+                          'subject' => '{nombre}, ¿te quedó alguna duda sobre {formacion}?',
+                          'body'    => "Hola {nombre}:\n\nVi que empezaste tu inscripción a {formacion} y no llegaste a terminarla. ¿Te quedó alguna duda?\n\nPuedes retomarla aquí:\n{inscripcion}\n\nToda la información de la formación:\n{link}\n\nSi necesitas ayuda, responde este email.\n\n¡Saludos!"],
+                    2 => ['label' => 'Al día siguiente: para terminar la inscripción', 'need' => '{inscripcion}',
+                          'subject' => '{nombre}, tu inscripción a {formacion} quedó pendiente',
+                          'body'    => "Hola {nombre}:\n\nTu inscripción a {formacion} todavía está pendiente. Puedes terminarla aquí:\n{inscripcion}\n\nSi tuviste algún problema con el pago, responde este email y te ayudo.\n\n¡Saludos!"],
+                ],
+                'vars'  => ['nombre', 'apellido', 'formacion', 'link', 'inscripcion', 'precio', 'vencimiento'],
+            ],
         ];
 
         /** Corre siempre (también en WP-Cron y en el link de baja, no solo en wp-admin). */
@@ -258,14 +272,18 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
             // Sin los datos de la formación (API caída), el email saldría con el ID en lugar del título.
             $f = OEC_Mi_Viaje::formation($fid);
             if (!$f) return $end('retry', 'No se pudieron cargar los datos de la formación');
-            if ($flow === 'notify' && $f['enrollment_end'] < current_time('Y-m-d')) return $end('skipped', 'La inscripción volvió a cerrar');
+            $closed = $f['enrollment_end'] < current_time('Y-m-d');
+            if ($flow === 'notify' && $closed) return $end('skipped', 'La inscripción volvió a cerrar');
+            if ($flow === 'recovery' && $closed && $f['enrollment_end'] !== '' && !$f['async']) return $end('skipped', 'Cerró la inscripción');
             $tpl = $s['flows'][$flow]['steps'][$step];
             $brochure = (string) ($job['brochure'] ?? '');
             if (strpos($tpl['subject'] . $tpl['body'], '{brochure}') !== false && strpos($brochure, 'https://') !== 0) return $end('failed', 'Falta el link del brochure');
+            $checkout = (string) ($job['checkout'] ?? '');
+            if (strpos($tpl['subject'] . $tpl['body'], '{inscripcion}') !== false && strpos($checkout, 'https://') !== 0) return $end('failed', 'Falta el link de la inscripción');
             [$first, $last] = OEC_Mi_Viaje::split_name($job['name'] ?? '');
             [$subject, $html, $text, $missing] = OEC_Mailer::render(
                 OEC_Mi_Viaje::campaign_for($fid, $tpl['subject'], $tpl['body']),
-                ['email' => $email, 'first_name' => $first, 'last_name' => $last, 'phone' => '', 'country' => (string) ($job['country'] ?? ''), 'brochure' => $brochure]
+                ['email' => $email, 'first_name' => $first, 'last_name' => $last, 'phone' => '', 'country' => (string) ($job['country'] ?? ''), 'brochure' => $brochure, 'inscripcion' => $checkout]
             );
             if ($missing === 'retry') return $end('retry', 'No se pudo obtener el precio');
             if ($missing === 'none') return $end('failed', 'La formación no tiene precio para su país ({precio})');
@@ -347,7 +365,9 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
                 $body    = sanitize_textarea_field($in[$n]['body'] ?? '');
                 if ($subject === '' || trim($body) === '') wp_send_json_error(['message' => 'Completa el asunto y el mensaje de cada email.']);
                 if ($st['need'] !== '' && strpos($body, $st['need']) === false) wp_send_json_error(['message' => 'El mensaje de «' . $st['label'] . '» tiene que llevar ' . $st['need'] . '.']);
-                if (!in_array('brochure', self::FLOWS[$flow]['vars'], true) && strpos($subject . $body, '{brochure}') !== false) wp_send_json_error(['message' => 'Este email no lleva {brochure}: usa {link}.']);
+                foreach (['brochure', 'inscripcion'] as $v) {
+                    if (!in_array($v, self::FLOWS[$flow]['vars'], true) && strpos($subject . $body, '{' . $v . '}') !== false) wp_send_json_error(['message' => 'Este email no lleva {' . $v . '}: usa {link}.']);
+                }
                 $steps[$n] = ['subject' => mb_substr($subject, 0, 200), 'body' => mb_substr($body, 0, 5000)];
             }
             if ($op === 'auto_test') self::test($steps[(int) ($_POST['step'] ?? 1)] ?? null);
@@ -361,7 +381,7 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
             self::push(false);
             self::schedule();
             $view = self::view();
-            wp_send_json_success($view + ['message' => ($on ? 'Guardado: está prendida y vale para las consultas que entren desde ahora.' : 'Guardado: está apagada.')
+            wp_send_json_success($view + ['message' => ($on ? 'Guardado: está prendida y vale para ' . ($flow === 'recovery' ? 'las inscripciones que empiecen' : 'las consultas que entren') . ' desde ahora.' : 'Guardado: está apagada.')
                 . ($view['synced'] ? '' : ' Todavía no pudimos avisarle a Lead Journey: se reintenta solo en unos minutos.')]);
         }
 
@@ -378,6 +398,7 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
             [$subject, $html, $text, $missing] = OEC_Mailer::render(OEC_Mi_Viaje::campaign_for($f['id'], $tpl['subject'], $tpl['body']), [
                 'email' => $user->user_email, 'first_name' => $first, 'last_name' => $last, 'phone' => '', 'country' => 'AR',
                 'brochure' => 'https://journey.oe.center/brochure/' . $p['domain'] . '/ar/' . $f['slug'] . '.pdf',
+                'inscripcion' => 'https://' . ($p['subdomain'] ?: 'www') . '.onlineeducation.center/checkout3/' . $f['id'],
             ]);
             if ($missing) wp_send_json_error(['message' => $missing === 'none' ? 'La formación de ejemplo no tiene precio para Argentina: prueba sin {precio}.' : 'No se pudo obtener el precio. Prueba de nuevo en unos minutos.']);
             $err = OEC_Mailer::send($user->user_email, '[Prueba] ' . $subject, $html, $text);

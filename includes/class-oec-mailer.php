@@ -27,7 +27,7 @@ if (!class_exists('OEC_Mailer')) {
         const BATCH_CRON    = 15;   // mails por pasada de cron
         const BATCH_AJAX    = 3;    // mails por pedido del navegador
         const DAILY_DEFAULT = 400;  // Gmail gratis: ~500 destinatarios por día
-        const VARS          = ['nombre', 'apellido', 'email', 'telefono', 'pais', 'formacion', 'link', 'precio', 'vencimiento', 'brochure'];
+        const VARS          = ['nombre', 'apellido', 'email', 'telefono', 'pais', 'formacion', 'link', 'precio', 'vencimiento', 'brochure', 'inscripcion'];
 
         /** Cómo terminó el último send(): 'sent', 'not_sent' (seguro no salió) o 'unknown' (no se sabe: no repetir). */
         public static $outcome = 'not_sent';
@@ -336,6 +336,7 @@ if (!class_exists('OEC_Mailer')) {
                 'precio'      => '',
                 // Solo en las automatizaciones; en un envío masivo queda como está escrito.
                 'brochure'    => (string) ($c['brochure'] ?? '{brochure}'),
+                'inscripcion' => (string) ($c['inscripcion'] ?? '{inscripcion}'),
             ];
         }
 
