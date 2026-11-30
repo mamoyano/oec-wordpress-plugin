@@ -3332,3 +3332,40 @@ con esta versión, y sumar `{precio}`.
   - el pie de baja y List-Unsubscribe;
   - el registro en la historia;
   - la redirección de Estadísticas.
+
+## v1.5.36 — Mi viaje: "Brochure con seguimiento" y bajas al día (2026-11-30)
+
+**La 1.5.35 no existe como versión:** falló el commit y el release salió unos 13 segundos con el código de la 1.5.34.
+Quedó en borrador (no publicarlo), y el tag `v1.5.35` apunta a la 1.5.34. Al publicar: script con `bash` y `set -euo
+pipefail` (en zsh, una variable con varios archivos no se separa en palabras), release en borrador, bajar el zip
+subido, revisar `Version:` y recién ahí hacerlo público.
+
+Etapa 3, parte 1 (`docs/socios-herramientas.md` de Lead Journey). Necesita antes el Worker con la migración 0047.
+
+- **Automatización "Brochure con seguimiento"** (`includes/class-oec-mi-viaje-auto.php`, `OEC_Mi_Viaje_Auto`), para
+  los socios que atienden ellos. Viene apagada y vale solo para las consultas que entran desde que se prende.
+  - Al dejar los datos en una ficha abierta, sale el link al PDF (`{brochure}`). A los 2 días hábiles, "¿pudiste verlo?".
+  - Lead Journey decide (`src/partner-auto.js`) y **este sitio envía con su Gmail: el permiso no sale del WordPress.**
+- **Tarea de WP-Cron** cada 10 minutos (`oec_mv_auto`), solo si hay algo prendido o sin avisar. `POST
+  /v1/mi-viaje/auto` informa el estado y retira pendientes; `auto-resultado` avisa cómo terminaron. Lead Journey
+  puede visitar `wp-cron.php`, sin datos ni claves, para despertar al sitio.
+- **Nunca dos veces:**
+  - El envío se anota en `oec_mv_jobs` **antes** de mandarlo (único por envío e intento). Corre una sola tarea por
+    sitio (`GET_LOCK`).
+  - `OEC_Mailer::$outcome` distingue `sent`, `not_sent` (se puede reintentar) y `unknown` (Gmail no respondió o dio
+    5xx: pudo haber salido, no se repite).
+  - **Ojo:** los envíos masivos no usan `$outcome`. Ante un corte de red con Gmail siguen reintentando, como antes.
+- **Antes de cada envío** se revisan el interruptor (sin caché), la baja, Gmail y el tope. El tope diario es uno solo
+  para masivos y automáticos. Si faltan los datos de la formación, el envío espera.
+- **`rev`** (milisegundos) crece con cada cambio de ajustes: un pedido viejo no puede volver a prender una automatización.
+- **Bajas:** la baja del link del email ahora también llega a Lead Journey (`oec_mail_unsubs.mv_synced`; tabla en la
+  versión 3). La primera vez se mandan todas las que habían quedado solo en el WordPress.
+- **Arreglo de la 1.5.34:** `oec_mail_sent` se enganchaba solo en wp-admin, así que los envíos masivos que salían por
+  WP-Cron no quedaban en la historia. Ahora se engancha siempre (`OEC_Mi_Viaje::init_always()`). Los que ya salieron
+  así no se recuperan.
+- **Probado sin envíos reales y sin sesión de wp-admin:**
+  - 31 comprobaciones por CLI, con Gmail y Lead Journey simulados: corte después de enviar, sin respuesta, 5xx, 429,
+    baja, tope, bloqueo y reporte caído;
+  - el recorrido contra el Worker local, con el PDF simulado;
+  - la pantalla, en una página suelta con respuestas simuladas.
+- **No generar cookies ni sesiones de wp-admin para probar.** Si hace falta la pantalla real, que entre Mario.

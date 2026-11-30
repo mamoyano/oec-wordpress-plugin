@@ -23,11 +23,15 @@
  */
 if (!class_exists('OEC_Mailer')) {
     class OEC_Mailer {
-        const DB_VERSION    = '2';
+        const DB_VERSION    = '3';
         const BATCH_CRON    = 15;   // mails por pasada de cron
         const BATCH_AJAX    = 3;    // mails por pedido del navegador
         const DAILY_DEFAULT = 400;  // Gmail gratis: ~500 destinatarios por día
-        const VARS          = ['nombre', 'apellido', 'email', 'telefono', 'pais', 'formacion', 'link', 'precio', 'vencimiento'];
+        const VARS          = ['nombre', 'apellido', 'email', 'telefono', 'pais', 'formacion', 'link', 'precio', 'vencimiento', 'brochure'];
+
+        /** Cómo terminó el último send(): 'sent', 'not_sent' (seguro no salió) o 'unknown' (no se sabe: no repetir). */
+        public static $outcome = 'not_sent';
+
         const BROKER        = 'https://onlineeducation.center/connections/google/callback.php';
 
         public static function init() {
@@ -96,6 +100,7 @@ if (!class_exists('OEC_Mailer')) {
             dbDelta("CREATE TABLE " . self::t('unsubs') . " (
                 email varchar(190) NOT NULL,
                 created_at datetime NOT NULL,
+                mv_synced tinyint(1) NOT NULL DEFAULT 0,
                 PRIMARY KEY  (email)
             ) $c;");
             if ($installed === '1') {
@@ -188,6 +193,7 @@ if (!class_exists('OEC_Mailer')) {
             delete_option('oec_mail_last_error');
             delete_transient('oec_google_access');
             self::schedule(time() + 30); // si había envíos en pausa esperando la reconexión
+            do_action('oec_google_changed');
             wp_safe_redirect(self::config_url(['oec_google' => 'connected'])); exit;
         }
 
@@ -199,6 +205,7 @@ if (!class_exists('OEC_Mailer')) {
             if ($rt !== '') wp_remote_post('https://oauth2.googleapis.com/revoke', ['timeout' => 10, 'body' => ['token' => $rt]]);
             foreach (['oec_google_refresh', 'oec_google_email', 'oec_google_broken', 'oec_mail_last_error'] as $o) delete_option($o);
             delete_transient('oec_google_access');
+            do_action('oec_google_changed');
             wp_safe_redirect(self::config_url(['oec_google' => 'disconnected'])); exit;
         }
 
@@ -238,6 +245,7 @@ if (!class_exists('OEC_Mailer')) {
          */
         public static function send($to, $subject, $html, $text, array $headers = [], &$permanent = false) {
             $permanent = false;
+            self::$outcome = 'not_sent';
             $from = self::google_email();
             if ($from === '') return 'Conecta tu cuenta de Google en OEC → Configuración.';
             if (!class_exists('PHPMailer\\PHPMailer\\PHPMailer')) {
@@ -272,9 +280,11 @@ if (!class_exists('OEC_Mailer')) {
                     'headers' => ['Authorization' => 'Bearer ' . $token, 'Content-Type' => 'application/json'],
                     'body'    => wp_json_encode(['raw' => $raw]),
                 ]);
+                // Sin respuesta o con un error de Gmail (5xx), el email pudo haber salido igual.
+                $code = is_wp_error($res) ? 0 : (int) wp_remote_retrieve_response_code($res);
+                if (!$code || $code >= 500) self::$outcome = 'unknown';
                 if (is_wp_error($res)) return 'No se pudo hablar con Gmail en este momento. Se reintenta más tarde.';
-                $code = (int) wp_remote_retrieve_response_code($res);
-                if ($code === 200) return '';
+                if ($code === 200) { self::$outcome = 'sent'; return ''; }
                 if ($code === 401) { delete_transient('oec_google_access'); continue; }
                 $msg = (string) (json_decode(wp_remote_retrieve_body($res), true)['error']['message'] ?? '');
                 if ($code === 400 && (stripos($msg, 'recipient') !== false || stripos($msg, 'invalid to') !== false)) { $permanent = true; return 'Dirección de email inválida'; }
@@ -324,6 +334,8 @@ if (!class_exists('OEC_Mailer')) {
                 // v1.5.34: fecha de cierre de la inscripción y precio en la moneda del país de la persona (Mi viaje).
                 'vencimiento' => class_exists('OEC_Mi_Viaje') ? OEC_Mi_Viaje::deadline_text($campaign['training_uid'] ?? '') : '',
                 'precio'      => '',
+                // Solo en las automatizaciones; en un envío masivo queda como está escrito.
+                'brochure'    => (string) ($c['brochure'] ?? '{brochure}'),
             ];
         }
 
@@ -378,7 +390,7 @@ if (!class_exists('OEC_Mailer')) {
             return [$subject, $html, $text, $missing];
         }
 
-        private static function list_headers($email) {
+        public static function list_headers($email) {
             return ['List-Unsubscribe: <' . self::unsub_url($email) . '>', 'List-Unsubscribe-Post: List-Unsubscribe=One-Click'];
         }
 
@@ -393,6 +405,7 @@ if (!class_exists('OEC_Mailer')) {
                 global $wpdb;
                 $wpdb->query($wpdb->prepare('INSERT IGNORE INTO ' . self::t('unsubs') . ' (email, created_at) VALUES (%s, %s)', $e, current_time('mysql', true)));
                 $wpdb->query($wpdb->prepare('UPDATE ' . self::t('queue') . " SET status = 'skipped', error = 'Se dio de baja' WHERE email = %s AND status = 'queued'", $e));
+                do_action('oec_mail_unsubscribed', $e); // Mi viaje le avisa a Lead Journey
             }
             // Baja "de un clic" de Gmail/Apple (List-Unsubscribe-Post): solo el código.
             if ($_SERVER['REQUEST_METHOD'] === 'POST') { status_header($ok ? 200 : 400); exit; }
@@ -501,7 +514,10 @@ if (!class_exists('OEC_Mailer')) {
 
         public static function sent_today() {
             global $wpdb;
-            return (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . self::t('queue') . " WHERE status = 'sent' AND sent_at >= %s", self::today_start_utc()));
+            $since = self::today_start_utc();
+            $n = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . self::t('queue') . " WHERE status = 'sent' AND sent_at >= %s", $since));
+            // El tope es uno solo: cuentan también los de las automatizaciones.
+            return $n + (class_exists('OEC_Mi_Viaje_Auto') ? OEC_Mi_Viaje_Auto::sent_since($since) : 0);
         }
 
         public static function cron_tick() {

@@ -44,7 +44,6 @@ if (!class_exists('OEC_Mi_Viaje')) {
             add_action('admin_menu', [__CLASS__, 'menu'], 20);
             add_action('wp_ajax_oec_mv', [__CLASS__, 'ajax']);
             add_action('admin_post_oec_mv_csv', [__CLASS__, 'csv']);
-            add_action('oec_mail_sent', [__CLASS__, 'mail_sent'], 10, 3);
             // v1.5.34: Estadísticas (Zoho) ya no está; su dirección lleva a Mi viaje.
             // admin_page_access_denied: WordPress corta las páginas que no existen antes de admin_init.
             add_action('admin_page_access_denied', function () {
@@ -53,6 +52,11 @@ if (!class_exists('OEC_Mi_Viaje')) {
                     exit;
                 }
             });
+        }
+
+        /** Fuera de wp-admin también: los envíos masivos salen por WP-Cron y tienen que quedar en la historia (hasta la 1.5.34 no quedaban). */
+        public static function init_always() {
+            add_action('oec_mail_sent', [__CLASS__, 'mail_sent'], 10, 3);
         }
 
         public static function menu() {
@@ -180,7 +184,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
             return $out;
         }
 
-        private static function split_name($name) {
+        public static function split_name($name) {
             $parts = preg_split('/\s+/', trim((string) $name), 2);
             return [$parts[0] ?? '', $parts[1] ?? ''];
         }
@@ -192,7 +196,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
             return [$subject, $body];
         }
 
-        private static function campaign_for($fid, $subject, $body) {
+        public static function campaign_for($fid, $subject, $body) {
             $f = self::formation($fid);
             return [
                 'training_uid'   => $fid,
@@ -282,7 +286,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
         /* ── El formulario de la ficha ──────────────────────────────────── */
 
         /** Consulta del formulario de la ficha (switch en NO): se avisa a Lead Journey sin esperar la respuesta. */
-        public static function lead($email, $uid, $name, $lastname, $phone, $country, $question) {
+        public static function lead($email, $uid, $name, $lastname, $phone, $country, $question, array $data = [], $open = false) {
             $token = (string) get_option('oec_token', '');
             if ($token === '' || !preg_match('/^t-[A-Za-z0-9]{14}$/', $uid)) return;
             $e164 = class_exists('OEC_Contacts') ? OEC_Contacts::normalize_phone($phone, $country) : '';
@@ -293,8 +297,11 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 'body'     => wp_json_encode(self::who() + [
                     'email' => $email, 'formation_id' => $uid, 'name' => $name, 'lastname' => $lastname,
                     'phone' => $e164 !== '' ? '+' . $e164 : '', 'country' => $country, 'question' => $question,
+                    // Para las automatizaciones (v1.5.36): los datos de la formación que el formulario ya pidió.
+                    'open' => (bool) $open, 'slug' => (string) ($data['slug'] ?? ''), 'enrollment_end' => substr((string) ($data['enrollment_end'] ?? ''), 0, 10),
                 ]),
             ]);
+            if ($open && class_exists('OEC_Mi_Viaje_Auto')) OEC_Mi_Viaje_Auto::soon();
         }
 
         /* ── Formaciones del socio (de la API de OEC) ────────────────────── */
@@ -331,10 +338,10 @@ if (!class_exists('OEC_Mi_Viaje')) {
         /* ── Lead Journey ───────────────────────────────────────────────── */
 
         /** POST /v1/mi-viaje/<op>. Devuelve [código, datos]. */
-        private static function remote($op, array $body, $timeout = 20) {
+        public static function remote($op, array $body, $timeout = 20, $with_forms = true) {
             $token = (string) get_option('oec_token', '');
             if ($token === '') return [0, null];
-            $forms = array_map(function ($f) { return ['id' => $f['id'], 'title' => $f['title'], 'enrollment_end' => $f['enrollment_end'], 'async' => $f['async']]; }, self::formations());
+            $forms = $with_forms ? array_map(function ($f) { return ['id' => $f['id'], 'title' => $f['title'], 'enrollment_end' => $f['enrollment_end'], 'async' => $f['async']]; }, self::formations()) : [];
             $res = wp_remote_post(self::base() . '/v1/mi-viaje/' . $op, [
                 'timeout' => $timeout,
                 'headers' => ['Content-Type' => 'application/json', 'X-OEC-Token' => $token],
@@ -363,6 +370,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
             check_ajax_referer(self::NONCE, 'nonce');
             if (!current_user_can('manage_options')) wp_send_json_error(null, 403);
             $op = sanitize_key($_POST['op'] ?? '');
+            if (strpos($op, 'auto_') === 0) { OEC_Mi_Viaje_Auto::ajax($op); return; }
             $who = strtolower(sanitize_text_field(wp_unslash($_POST['who'] ?? '')));
             if (!is_email($who) && !preg_match('/^tel:\d{6,20}$/', $who)) $who = '';
             switch ($op) {
@@ -514,6 +522,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 echo '<div class="wrap"><h1>Mi viaje</h1><p>Configura tu API Token en la pestaña de Configuración.</p></div>';
                 return;
             }
+            if (class_exists('OEC_Mi_Viaje_Auto')) OEC_Mi_Viaje_Auto::queue_unsubs(); // por si quedó alguna baja sin avisar
             $brand = get_option('oec_brand_color', '#a435f0') ?: '#a435f0';
             $forms = self::formations();
             $links = [];
@@ -527,6 +536,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 'migrate'  => !self::oec_attends() && !get_option('oec_mv_migrated'),
                 'links'    => $links,
                 'wa'       => self::wa_messages(),
+                'auto'     => !self::oec_attends() && class_exists('OEC_Mi_Viaje_Auto'),
                 'mail'     => self::mail_templates(),
                 'gmail'    => class_exists('OEC_Mailer') && OEC_Mailer::google_email() !== '' && !OEC_Mailer::google_broken() ? OEC_Mailer::google_email() : '',
                 'limit'    => class_exists('OEC_Mailer') ? OEC_Mailer::daily_limit() : 400,
@@ -602,6 +612,9 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 .oec-mv-row-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
                 .oec-mv-progress { font-size: 13px; }
                 .oec-mv-table .chk { width: 26px; }
+                .oec-mv-switch { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; }
+                .oec-mv-auto h2 { font-size: 15px; margin: 0 0 4px; }
+                .oec-mv-auto h3 { font-size: 13px; margin: 6px 0 0; }
                 @media (max-width: 782px) { .oec-mv-hist li { grid-template-columns: 1fr; gap: 2px; } }
             </style>
             <div class="wrap oec-mv" id="oec-mv">
@@ -630,6 +643,9 @@ if (!class_exists('OEC_Mi_Viaje')) {
                         <option value="365">Último año</option>
                     </select>
                 </div>
+                <?php if ($cfg['auto']) : ?>
+                    <p><button type="button" class="button" id="oec-mv-autobtn">Automatizaciones</button></p>
+                <?php endif; ?>
                 <div id="oec-mv-main"><div class="oec-mv-msg">Cargando…</div></div>
             </div>
             <script>
@@ -1011,6 +1027,96 @@ if (!class_exists('OEC_Mi_Viaje')) {
                         if (it.question) w.appendChild(el('div', { 'class': 'oec-mv-mail' }, it.question));
                     });
                 }
+
+                /* ── Automatizaciones (OEC_Mi_Viaje_Auto) ── */
+                var AST = { sending: 'Enviando', sent: 'Enviado', failed: 'No se pudo enviar', skipped: 'No se envió', retry: 'Se reintenta', unknown: 'Sin confirmar (no se repite)' };
+                function loadAuto(note) {
+                    msg('Cargando…');
+                    post({ op: 'auto_view' }).then(function (res) {
+                        if (!res || !res.success) return msg((res && res.data && res.data.message) || 'No se pudo cargar. Prueba de nuevo en un rato.', 'oec-mv-err');
+                        drawAuto(res.data, note);
+                    }).catch(function () { msg('No se pudo cargar. Prueba de nuevo en un rato.', 'oec-mv-err'); });
+                }
+                function drawAuto(d, note) {
+                    main.replaceChildren();
+                    var back = main.appendChild(el('p')).appendChild(el('a', { href: '#' }, '← Volver al embudo'));
+                    back.addEventListener('click', function (e) { e.preventDefault(); loadFunnel(); });
+                    if (note) main.appendChild(el('div', { 'class': 'oec-mv-month', role: 'status' }, note));
+                    if (!CFG.gmail) {
+                        var w = main.appendChild(el('div', { 'class': 'oec-mv-err' }, 'Los emails salen desde tu Gmail. Para prender una automatización, '));
+                        w.appendChild(el('a', { href: CFG.config }, 'conecta tu cuenta de Google'));
+                    }
+                    if (!d.synced) main.appendChild(el('div', { 'class': 'oec-mv-month' }, 'El último cambio todavía no le llegó a Lead Journey. Se reintenta solo.'));
+                    d.flows.forEach(function (f) {
+                        var box = main.appendChild(el('div', { 'class': 'oec-mv-compose oec-mv-auto' }));
+                        var h = box.appendChild(el('div'));
+                        h.appendChild(el('h2', null, f.name));
+                        h.appendChild(el('div', { 'class': 'oec-mv-mail' }, f.desc));
+                        var lab = box.appendChild(el('label', { 'class': 'oec-mv-switch' }));
+                        var on = lab.appendChild(el('input', { type: 'checkbox' })); on.checked = f.on;
+                        if (!f.on && (!CFG.gmail || !d.ready)) on.disabled = true;
+                        lab.appendChild(document.createTextNode('Prendida (vale para las consultas que entren desde que la prendes)'));
+                        var fields = {}, last = null, out;
+                        var payload = function (op, extra) {
+                            var steps = {};
+                            f.steps.forEach(function (s) { steps[s.n] = { subject: fields[s.n].subj.value, body: fields[s.n].body.value }; });
+                            return Object.assign({ op: op, flow: f.key, steps: JSON.stringify(steps) }, extra);
+                        };
+                        f.steps.forEach(function (s) {
+                            var id = 'oec-mv-a-' + f.key + '-' + s.n, g = box.appendChild(el('div'));
+                            g.appendChild(el('h3', null, s.label));
+                            g.appendChild(el('label', { 'for': id + 's' }, 'Asunto'));
+                            var subj = g.appendChild(el('input', { type: 'text', id: id + 's', maxlength: '200' })); subj.value = s.subject;
+                            g.appendChild(el('label', { 'for': id + 'b' }, 'Mensaje'));
+                            var body = g.appendChild(el('textarea', { id: id + 'b', rows: '8' })); body.value = s.body;
+                            fields[s.n] = { subj: subj, body: body };
+                            if (!last) last = body;
+                            var prev = g.appendChild(el('div', { 'class': 'oec-mv-prev' }));
+                            var redraw = function () {
+                                var v = { nombre: 'Ana', apellido: 'Pérez', formacion: '(nombre de la formación)', link: '(link a tu ficha)', brochure: '(link al brochure)', precio: '(precio para su país)', vencimiento: '(cierre de inscripción)' };
+                                var fl = function (t) { return t.replace(/\{(\w+)\}/g, function (m, k) { return v[k] || m; }); };
+                                prev.replaceChildren(el('strong', null, 'Vista previa: ' + fl(subj.value)));
+                                prev.appendChild(document.createTextNode(fl(body.value)));
+                            };
+                            [subj, body].forEach(function (x) { x.addEventListener('focus', function () { last = x; }); x.addEventListener('input', redraw); });
+                            redraw();
+                            var t = g.appendChild(el('p')).appendChild(el('button', { type: 'button', 'class': 'button' }, 'Enviarme una prueba de este email'));
+                            if (!CFG.gmail) t.disabled = true;
+                            t.addEventListener('click', function () {
+                                t.disabled = true; out.textContent = 'Enviando la prueba…';
+                                post(payload('auto_test', { step: s.n })).then(function (res) { out.textContent = (res && res.data && res.data.message) || 'No se pudo enviar la prueba.'; }, function () { out.textContent = 'No se pudo confirmar la prueba: revisa tu bandeja antes de repetirla.'; }).then(function () { t.disabled = false; });
+                            });
+                        });
+                        var vars = box.appendChild(el('div', { 'class': 'oec-mv-vars' }, 'Insertar: '));
+                        d.vars.forEach(function (v) {
+                            vars.appendChild(el('button', { type: 'button' }, '{' + v + '}')).addEventListener('click', function () {
+                                var a = last.selectionStart, z = last.selectionEnd;
+                                last.value = last.value.slice(0, a) + '{' + v + '}' + last.value.slice(z); last.focus(); last.dispatchEvent(new Event('input'));
+                            });
+                        });
+                        var btns = box.appendChild(el('div', { 'class': 'oec-mv-row-btns' }));
+                        var save = btns.appendChild(el('button', { type: 'button', 'class': 'button button-primary' }, 'Guardar'));
+                        out = btns.appendChild(el('span', { 'class': 'oec-mv-progress', role: 'status' }));
+                        save.addEventListener('click', function () {
+                            save.disabled = true; out.textContent = 'Guardando…';
+                            post(payload('auto_save', { on: on.checked })).then(function (res) {
+                                if (res && res.success) return drawAuto(res.data, res.data.message);
+                                save.disabled = false; out.textContent = (res && res.data && res.data.message) || 'No se pudo guardar.';
+                            }, function () { save.disabled = false; out.textContent = 'No se pudo guardar.'; });
+                        });
+                    });
+                    var rb = main.appendChild(el('div', { 'class': 'oec-mv-box' }));
+                    rb.appendChild(el('h2', null, 'Últimos envíos automáticos'));
+                    if (!d.recent.length) { rb.appendChild(el('div', { 'class': 'oec-mv-msg' }, 'Todavía no salió ninguno.')); return; }
+                    var tb = rb.appendChild(el('table', { 'class': 'oec-mv-table' })).appendChild(el('tbody'));
+                    d.recent.forEach(function (r) {
+                        var tr = tb.appendChild(el('tr')), f = d.flows.filter(function (x) { return x.key === r.flow; })[0];
+                        var s = f && f.steps.filter(function (x) { return String(x.n) === String(r.step); })[0];
+                        [fmtDate(r.at), r.email, s ? s.label : r.flow, (AST[r.status] || r.status) + (r.error ? ': ' + r.error : '')].forEach(function (x) { tr.appendChild(el('td', null, x)); });
+                    });
+                }
+                var autoBtn = document.getElementById('oec-mv-autobtn');
+                if (autoBtn) autoBtn.addEventListener('click', function () { loadAuto(); });
 
                 selForm.addEventListener('change', loadFunnel);
                 selDays.addEventListener('change', loadFunnel);
