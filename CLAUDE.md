@@ -3369,3 +3369,22 @@ Etapa 3, parte 1 (`docs/socios-herramientas.md` de Lead Journey). Necesita antes
   - el recorrido contra el Worker local, con el PDF simulado;
   - la pantalla, en una página suelta con respuestas simuladas.
 - **No generar cookies ni sesiones de wp-admin para probar.** Si hace falta la pantalla real, que entre Mario.
+
+## v1.5.37 — Mi viaje: "Avísame cuando abra" (2026-11-30)
+
+Etapa 3, parte 2 (`docs/socios-herramientas.md` de Lead Journey). Necesita antes el Worker con la migración 0048.
+
+- **Automatización "Avísame cuando abra"** (flujo `notify`). Viene apagada y vale solo para las consultas que entran
+  desde que se prende. La ficha no cambia: cerrada ya dice "te avisará por email apenas… vuelva a abrir".
+  - El pedido es la consulta en una ficha cerrada, con la edición y el cierre de ese momento (`edition` en
+    `/v1/mi-viaje/lead`). Sin datos de la API no hay pedido: no se sabe si está cerrada.
+  - **Una vez por día**, si está prendida, la tarea manda la lista de formaciones (`forms`: id, cierre y edición) en
+    `/v1/mi-viaje/auto`. Lead Journey arma el aviso si hoy está abierta y tiene un cierre posterior o una edición más
+    nueva que las del pedido. Si responde `forms_more`, va otra vez en la próxima corrida (`oec_mv_forms_next`).
+  - La lista se pide sin caché (`OEC_Mi_Viaje::fresh_formations()`). **Incompleta no se manda** ni pisa la caché: se
+    prueba de nuevo en una hora. Lo mismo si Lead Journey no responde.
+  - Antes de enviar se mira que siga abierta. Este email no acepta `{brochure}` y tiene que llevar `{link}`.
+- **Lista de formaciones:** hasta 40 páginas (antes 10) y suma `edition`.
+- **Automatizaciones:** guardar una no pierde lo que está sin guardar en la otra. Cada una ofrece sus variables.
+- **Arreglos:** "Aquí tienes" y "Aquí ves" en lugar de "Acá" (los textos ya guardados no cambian), y el recuadro vacío
+  arriba de la lista (`display: grid` pisaba `hidden`).

@@ -1,6 +1,6 @@
 <?php
 /**
- * Automatizaciones de Mi viaje (v1.5.36; docs/socios-herramientas.md de Lead Journey, Etapa 3, y src/partner-auto.js).
+ * Automatizaciones de Mi viaje (desde v1.5.36; docs/socios-herramientas.md de Lead Journey, Etapa 3, y src/partner-auto.js).
  *
  * Lead Journey decide qué email toca y cuándo; este sitio lo envía con el Gmail del socio (el permiso no sale de acá).
  * Cada 10 minutos, si hay algo prendido, WP-Cron pide los envíos pendientes, los manda y avisa el resultado.
@@ -10,6 +10,8 @@
  *
  * Opciones: oec_mv_auto (ajustes y textos; "rev" crece con cada cambio, para que un pedido viejo no pise al nuevo),
  * oec_mv_auto_synced (el último "rev" que recibió Lead Journey) y oec_mv_auto_active (¿hace falta la tarea?).
+ * oec_mv_forms_next: desde cuándo se puede mandar de nuevo la lista de formaciones (una vez por día, para saber cuáles
+ * volvieron a abrir).
  * También avisa a Lead Journey las bajas del link del email (oec_mail_unsubs.mv_synced).
  */
 if (!defined('ABSPATH')) exit;
@@ -27,11 +29,23 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
                 'steps' => [
                     1 => ['label' => 'Apenas deja sus datos: el brochure', 'need' => '{brochure}',
                           'subject' => '{nombre}, el programa de {formacion}',
-                          'body'    => "Hola {nombre}:\n\n¡Gracias por tu interés en {formacion}! Acá tienes el programa completo:\n{brochure}\n\nY toda la información, con la inscripción:\n{link}\n\nSi te queda alguna duda, responde este email y te ayudo.\n\n¡Saludos!"],
+                          'body'    => "Hola {nombre}:\n\n¡Gracias por tu interés en {formacion}! Aquí tienes el programa completo:\n{brochure}\n\nY toda la información, con la inscripción:\n{link}\n\nSi te queda alguna duda, responde este email y te ayudo.\n\n¡Saludos!"],
                     2 => ['label' => 'A los 2 días hábiles: ¿pudiste verlo?', 'need' => '',
                           'subject' => '{nombre}, ¿pudiste ver el programa de {formacion}?',
                           'body'    => "Hola {nombre}:\n\n¿Pudiste ver el programa de {formacion}? Por si te sirve, el precio para tu país es {precio}.\n\nEl programa:\n{brochure}\n\nLa inscripción:\n{link}\n\nSi tienes alguna duda, responde este email.\n\n¡Saludos!"],
                 ],
+                'vars'  => ['nombre', 'apellido', 'formacion', 'link', 'brochure', 'precio', 'vencimiento'],
+            ],
+            // v1.5.37. La ficha cerrada ya ofrece avisar ("te avisará por email apenas vuelva a abrir").
+            'notify' => [
+                'name'  => 'Avísame cuando abra',
+                'desc'  => 'Cuando alguien deja sus datos en la ficha de una formación con la inscripción cerrada, recibe un email cuando vuelve a abrir (una edición nueva o la misma que reabre). Revisamos tus formaciones una vez por día. Sale una sola vez por apertura y en horario de día para la persona. Se corta si se inscribe o empieza la inscripción, se da de baja, vuelve a cerrar o marcas "Se inscribió" o "No le interesa". Si la apagas, se cancelan los avisos pendientes.',
+                'steps' => [
+                    1 => ['label' => 'Cuando abre la inscripción', 'need' => '{link}',
+                          'subject' => '{nombre}, ya abrió la inscripción a {formacion}',
+                          'body'    => "Hola {nombre}:\n\nDejaste tus datos para saber cuándo abría la inscripción a {formacion}. ¡Ya está abierta!\n\nAquí tienes toda la información y la inscripción:\n{link}\n\nSi tienes alguna duda, responde este email y te ayudo.\n\n¡Saludos!"],
+                ],
+                'vars'  => ['nombre', 'apellido', 'formacion', 'link', 'precio', 'vencimiento'],
             ],
         ];
 
@@ -163,13 +177,31 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
             $s = self::settings(true);
             $flows = [];
             foreach ($s['flows'] as $k => $f) $flows[$k] = $f['on'];
-            [$code, $data] = OEC_Mi_Viaje::remote('auto', [
+            $body = [
                 'rev' => $s['rev'], 'flows' => $flows, 'gmail' => self::gmail_ok(),
                 'budget' => self::budget(), 'claim' => $claim && self::any_on($s),
-            ], 20, false);
+            ];
+            $forms = $claim && $s['flows']['notify']['on'] ? self::forms_due() : null;
+            if ($forms !== null) $body['forms'] = $forms;
+            [$code, $data] = OEC_Mi_Viaje::remote('auto', $body, 20, false);
             if ($code !== 200 || !is_array($data) || !empty($data['stale'])) return null;
             update_option('oec_mv_auto_synced', $s['rev'], false);
+            // Si quedaron avisos por armar, la lista va otra vez en la próxima corrida.
+            if ($forms !== null && isset($data['forms_more'])) update_option('oec_mv_forms_next', $data['forms_more'] ? 0 : time() + DAY_IN_SECONDS, false);
             return (array) ($data['jobs'] ?? []);
+        }
+
+        /**
+         * La lista de formaciones (id, cierre y edición), si ya toca mandarla. Se pide sin caché. Incompleta no sirve:
+         * se prueba de nuevo en una hora.
+         */
+        private static function forms_due() {
+            wp_cache_delete('oec_mv_forms_next', 'options');
+            if ((int) get_option('oec_mv_forms_next', 0) > time()) return null;
+            update_option('oec_mv_forms_next', time() + HOUR_IN_SECONDS, false);
+            $forms = OEC_Mi_Viaje::fresh_formations();
+            if ($forms === null) return null;
+            return array_map(function ($f) { return ['id' => $f['id'], 'end' => $f['enrollment_end'], 'edition' => $f['edition']]; }, $forms);
         }
 
         public static function run() {
@@ -224,7 +256,9 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
             if (!self::gmail_ok()) return $end('retry', 'Gmail no está conectado');
             if (OEC_Mailer::sent_today() > OEC_Mailer::daily_limit()) return $end('retry', 'Tope diario');
             // Sin los datos de la formación (API caída), el email saldría con el ID en lugar del título.
-            if (!OEC_Mi_Viaje::formation($fid)) return $end('retry', 'No se pudieron cargar los datos de la formación');
+            $f = OEC_Mi_Viaje::formation($fid);
+            if (!$f) return $end('retry', 'No se pudieron cargar los datos de la formación');
+            if ($flow === 'notify' && $f['enrollment_end'] < current_time('Y-m-d')) return $end('skipped', 'La inscripción volvió a cerrar');
             $tpl = $s['flows'][$flow]['steps'][$step];
             $brochure = (string) ($job['brochure'] ?? '');
             if (strpos($tpl['subject'] . $tpl['body'], '{brochure}') !== false && strpos($brochure, 'https://') !== 0) return $end('failed', 'Falta el link del brochure');
@@ -287,7 +321,7 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
             foreach (self::FLOWS as $k => $def) {
                 $steps = [];
                 foreach ($def['steps'] as $n => $st) $steps[] = ['n' => $n, 'label' => $st['label']] + $s['flows'][$k]['steps'][$n];
-                $flows[] = ['key' => $k, 'name' => $def['name'], 'desc' => $def['desc'], 'on' => $s['flows'][$k]['on'], 'steps' => $steps];
+                $flows[] = ['key' => $k, 'name' => $def['name'], 'desc' => $def['desc'], 'on' => $s['flows'][$k]['on'], 'steps' => $steps, 'vars' => $def['vars']];
             }
             $recent = [];
             if (get_option('oec_mv_auto_db') === self::DB_VERSION) {
@@ -297,7 +331,6 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
             return [
                 'flows' => $flows, 'recent' => $recent, 'ready' => get_option('oec_mv_auto_db') === self::DB_VERSION,
                 'synced' => (int) get_option('oec_mv_auto_synced', 0) >= $s['rev'],
-                'vars' => ['nombre', 'apellido', 'formacion', 'link', 'brochure', 'precio', 'vencimiento'],
             ];
         }
 
@@ -314,6 +347,7 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
                 $body    = sanitize_textarea_field($in[$n]['body'] ?? '');
                 if ($subject === '' || trim($body) === '') wp_send_json_error(['message' => 'Completa el asunto y el mensaje de cada email.']);
                 if ($st['need'] !== '' && strpos($body, $st['need']) === false) wp_send_json_error(['message' => 'El mensaje de «' . $st['label'] . '» tiene que llevar ' . $st['need'] . '.']);
+                if (!in_array('brochure', self::FLOWS[$flow]['vars'], true) && strpos($subject . $body, '{brochure}') !== false) wp_send_json_error(['message' => 'Este email no lleva {brochure}: usa {link}.']);
                 $steps[$n] = ['subject' => mb_substr($subject, 0, 200), 'body' => mb_substr($body, 0, 5000)];
             }
             if ($op === 'auto_test') self::test($steps[(int) ($_POST['step'] ?? 1)] ?? null);

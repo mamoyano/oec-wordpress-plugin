@@ -23,7 +23,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
         const NONCE = 'oec_mv';
         const STAGES = [2 => 'Identificado', 3 => 'Considerando', 4 => 'Decidiendo', 5 => 'Alumno'];
         const WA_DEFAULTS = [
-            2 => "Hola {nombre}, ¿cómo estás? Te escribo porque consultaste por {formacion}. ¿Te puedo ayudar con alguna duda? Acá tienes toda la información: {link}",
+            2 => "Hola {nombre}, ¿cómo estás? Te escribo porque consultaste por {formacion}. ¿Te puedo ayudar con alguna duda? Aquí tienes toda la información: {link}",
             3 => "Hola {nombre}, ¿cómo estás? Te escribo por {formacion}. Si quieres, te cuento los precios, las cuotas y las fechas. Toda la información: {link}",
             4 => "Hola {nombre}, vi que empezaste la inscripción a {formacion} y no llegaste a terminarla. ¿Tuviste algún problema con el pago? Te ayudo a completarla.",
             5 => "Hola {nombre}, ¡gracias por inscribirte en {formacion}! Cualquier duda que tengas, escríbeme por acá.",
@@ -31,7 +31,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
 
         const MAIL_DEFAULTS = [
             2 => ['subject' => '{nombre}, ¿te quedó alguna duda sobre {formacion}?',
-                  'body'    => "Hola {nombre}:\n\nTe escribo porque consultaste por {formacion}. ¿Te quedó alguna duda?\n\nAcá tienes toda la información y la inscripción:\n{link}\n\nSi prefieres, responde este email y te ayudo.\n\n¡Saludos!"],
+                  'body'    => "Hola {nombre}:\n\nTe escribo porque consultaste por {formacion}. ¿Te quedó alguna duda?\n\nAquí tienes toda la información y la inscripción:\n{link}\n\nSi prefieres, responde este email y te ayudo.\n\n¡Saludos!"],
             3 => ['subject' => '{nombre}, precio y fechas de {formacion}',
                   'body'    => "Hola {nombre}:\n\nTe cuento lo que me consultaste de {formacion}: el precio para tu país es {precio}.\n\nToda la información, las fechas y la inscripción:\n{link}\n\nSi tienes cualquier otra duda, responde este email.\n\n¡Saludos!"],
             4 => ['subject' => '{nombre}, ¿te ayudo a terminar tu inscripción?',
@@ -299,6 +299,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                     'phone' => $e164 !== '' ? '+' . $e164 : '', 'country' => $country, 'question' => $question,
                     // Para las automatizaciones (v1.5.36): los datos de la formación que el formulario ya pidió.
                     'open' => (bool) $open, 'slug' => (string) ($data['slug'] ?? ''), 'enrollment_end' => substr((string) ($data['enrollment_end'] ?? ''), 0, 10),
+                    'edition' => (int) ($data['edition_number'] ?? 0), // v1.5.37: "Avísame cuando abra"
                 ]),
             ]);
             if ($open && class_exists('OEC_Mi_Viaje_Auto')) OEC_Mi_Viaje_Auto::soon();
@@ -306,33 +307,50 @@ if (!class_exists('OEC_Mi_Viaje')) {
 
         /* ── Formaciones del socio (de la API de OEC) ────────────────────── */
 
-        /** [{ id, title, slug, enrollment_end, async }] de todas las formaciones del token. Caché de 6 horas. */
+        /** [{ id, title, slug, enrollment_end, edition, async }] de todas las formaciones del token. Caché de 6 horas. */
         public static function formations() {
             $cached = get_transient('oec_mv_forms');
             if (is_array($cached)) return $cached;
+            [$out] = self::fetch_formations();
+            if ($out) set_transient('oec_mv_forms', $out, 6 * HOUR_IN_SECONDS);
+            return $out;
+        }
+
+        /** Las mismas, sin caché. null si no se pudo traer la lista completa (no toca la caché). */
+        public static function fresh_formations() {
+            [$out, $complete] = self::fetch_formations();
+            if (!$complete) return null;
+            set_transient('oec_mv_forms', $out, 6 * HOUR_IN_SECONDS);
+            return $out;
+        }
+
+        /** [formaciones, ¿está completa?] */
+        private static function fetch_formations() {
             $token = (string) get_option('oec_token', '');
             $out = [];
-            for ($pg = 1; $pg <= 10 && $token !== ''; $pg++) {
+            $complete = false;
+            for ($pg = 1; $pg <= 40 && $token !== ''; $pg++) {
                 $res = wp_remote_get('https://oas-api.onlineeducation.center/api-oas/v1/trainings?relevance=0&pg=' . $pg, [
                     'headers' => ['X-API-TOKEN' => $token, 'Accept' => 'application/json'],
                     'timeout' => class_exists('OEC_Api') ? OEC_Api::TIMEOUT : 8,
                 ]);
                 if (is_wp_error($res) || wp_remote_retrieve_response_code($res) >= 400) break;
                 $d = json_decode(wp_remote_retrieve_body($res), true);
-                foreach ((array) ($d['data'] ?? []) as $t) {
+                if (!is_array($d) || !is_array($d['data'] ?? null)) break;
+                foreach ($d['data'] as $t) {
                     if (!preg_match('/^t-[A-Za-z0-9]{14}$/', (string) ($t['id'] ?? ''))) continue;
                     $out[] = [
                         'id'             => $t['id'],
                         'title'          => (string) ($t['title'] ?? ''),
                         'slug'           => (string) ($t['slug'] ?? ''),
                         'enrollment_end' => substr((string) ($t['enrollment_end'] ?? ''), 0, 10),
+                        'edition'        => (int) ($t['edition_number'] ?? 0),
                         'async'          => strpos(strtoupper((string) ($t['synchronicity'] ?? '')), 'ASYNC') === 0,
                     ];
                 }
-                if ($pg >= intval($d['meta']['pagination']['total_pages'] ?? 1)) break;
+                if ($pg >= intval($d['meta']['pagination']['total_pages'] ?? 1)) { $complete = (bool) $out; break; }
             }
-            if ($out) set_transient('oec_mv_forms', $out, 6 * HOUR_IN_SECONDS);
-            return $out;
+            return [$out, $complete];
         }
 
         /* ── Lead Journey ───────────────────────────────────────────────── */
@@ -603,6 +621,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 .oec-mv-person h2 { border: 0; padding: 0; }
                 .oec-mv-flash { color: #1a7a33; font-size: 12px; margin-left: 8px; }
                 .oec-mv-compose { background: #fff; border: 1px solid #dcdcde; border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; display: grid; gap: 10px; }
+                .oec-mv-compose[hidden] { display: none; }
                 .oec-mv-compose label { font-weight: 600; font-size: 12px; display: block; margin-bottom: 4px; }
                 .oec-mv-compose input[type=text], .oec-mv-compose textarea { width: 100%; }
                 .oec-mv-vars { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: #646970; }
@@ -621,7 +640,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 <h1>Mi viaje</h1>
                 <p class="oec-mv-sub">
                     <?php if (self::oec_attends()) : ?>
-                        Las consultas de tu sitio las atiende el equipo de OEC. Acá ves en qué etapa está cada persona que se interesó por tus formaciones, y cuántas se inscribieron.
+                        Las consultas de tu sitio las atiende el equipo de OEC. Aquí ves en qué etapa está cada persona que se interesó por tus formaciones, y cuántas se inscribieron.
                     <?php else : ?>
                         Las personas que consultaron por tus formaciones, en la etapa en que están: dejaron sus datos, preguntaron precio o fechas, empezaron la inscripción o ya se inscribieron. Toca una etapa para ver quiénes son y escribirles.
                     <?php endif; ?>
@@ -1037,7 +1056,9 @@ if (!class_exists('OEC_Mi_Viaje')) {
                         drawAuto(res.data, note);
                     }).catch(function () { msg('No se pudo cargar. Prueba de nuevo en un rato.', 'oec-mv-err'); });
                 }
-                function drawAuto(d, note) {
+                // keep: lo que está sin guardar en las otras automatizaciones (guardar una no lo pierde).
+                function drawAuto(d, note, keep) {
+                    var current = {};
                     main.replaceChildren();
                     var back = main.appendChild(el('p')).appendChild(el('a', { href: '#' }, '← Volver al embudo'));
                     back.addEventListener('click', function (e) { e.preventDefault(); loadFunnel(); });
@@ -1053,7 +1074,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                         h.appendChild(el('h2', null, f.name));
                         h.appendChild(el('div', { 'class': 'oec-mv-mail' }, f.desc));
                         var lab = box.appendChild(el('label', { 'class': 'oec-mv-switch' }));
-                        var on = lab.appendChild(el('input', { type: 'checkbox' })); on.checked = f.on;
+                        var on = lab.appendChild(el('input', { type: 'checkbox' })); on.checked = keep && keep[f.key] ? keep[f.key].on : f.on;
                         if (!f.on && (!CFG.gmail || !d.ready)) on.disabled = true;
                         lab.appendChild(document.createTextNode('Prendida (vale para las consultas que entren desde que la prendes)'));
                         var fields = {}, last = null, out;
@@ -1066,9 +1087,9 @@ if (!class_exists('OEC_Mi_Viaje')) {
                             var id = 'oec-mv-a-' + f.key + '-' + s.n, g = box.appendChild(el('div'));
                             g.appendChild(el('h3', null, s.label));
                             g.appendChild(el('label', { 'for': id + 's' }, 'Asunto'));
-                            var subj = g.appendChild(el('input', { type: 'text', id: id + 's', maxlength: '200' })); subj.value = s.subject;
+                            var subj = g.appendChild(el('input', { type: 'text', id: id + 's', maxlength: '200' })); subj.value = keep && keep[f.key] ? keep[f.key].steps[s.n].subject : s.subject;
                             g.appendChild(el('label', { 'for': id + 'b' }, 'Mensaje'));
-                            var body = g.appendChild(el('textarea', { id: id + 'b', rows: '8' })); body.value = s.body;
+                            var body = g.appendChild(el('textarea', { id: id + 'b', rows: '8' })); body.value = keep && keep[f.key] ? keep[f.key].steps[s.n].body : s.body;
                             fields[s.n] = { subj: subj, body: body };
                             if (!last) last = body;
                             var prev = g.appendChild(el('div', { 'class': 'oec-mv-prev' }));
@@ -1087,8 +1108,9 @@ if (!class_exists('OEC_Mi_Viaje')) {
                                 post(payload('auto_test', { step: s.n })).then(function (res) { out.textContent = (res && res.data && res.data.message) || 'No se pudo enviar la prueba.'; }, function () { out.textContent = 'No se pudo confirmar la prueba: revisa tu bandeja antes de repetirla.'; }).then(function () { t.disabled = false; });
                             });
                         });
+                        current[f.key] = function () { return { on: on.checked, steps: JSON.parse(payload('').steps) }; };
                         var vars = box.appendChild(el('div', { 'class': 'oec-mv-vars' }, 'Insertar: '));
-                        d.vars.forEach(function (v) {
+                        f.vars.forEach(function (v) {
                             vars.appendChild(el('button', { type: 'button' }, '{' + v + '}')).addEventListener('click', function () {
                                 var a = last.selectionStart, z = last.selectionEnd;
                                 last.value = last.value.slice(0, a) + '{' + v + '}' + last.value.slice(z); last.focus(); last.dispatchEvent(new Event('input'));
@@ -1100,7 +1122,11 @@ if (!class_exists('OEC_Mi_Viaje')) {
                         save.addEventListener('click', function () {
                             save.disabled = true; out.textContent = 'Guardando…';
                             post(payload('auto_save', { on: on.checked })).then(function (res) {
-                                if (res && res.success) return drawAuto(res.data, res.data.message);
+                                if (res && res.success) {
+                                    var rest = {};
+                                    Object.keys(current).forEach(function (k) { if (k !== f.key) rest[k] = current[k](); });
+                                    return drawAuto(res.data, f.name + '. ' + res.data.message, rest);
+                                }
                                 save.disabled = false; out.textContent = (res && res.data && res.data.message) || 'No se pudo guardar.';
                             }, function () { save.disabled = false; out.textContent = 'No se pudo guardar.'; });
                         });
