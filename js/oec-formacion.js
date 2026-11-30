@@ -196,7 +196,9 @@ const OEC_API = {
     revFull:   'https://api.g-se.com/v2/content/trainings',
     initPrefs: 'https://api.g-se.com/v2/initialPreferences',
     prices:    'https://api.onlineeducation.center/api-oas/v1/trainings',
-    auditoriumSessions: 'https://onlineeducation.center/endpoints.php?action=auditoriumSessions&params='
+    // v1.5.40: Lead Journey (src/sessions.js). Solo responde a las comunidades y a los sitios registrados, y solo
+    // manda el nombre y el inicio. Antes, endpoints.php de onlineeducation.center, que solo autorizaba a g-se.com.
+    liveSessions: 'https://journey.oe.center/v1/sessions?edition='
 };
 
 // ─── ANUNCIO DE SESIONES EN VIVO (auditorio) ──────────────────
@@ -213,34 +215,27 @@ async function initLiveSessionsMarquee(editionUid){
     window.OEC_STOP_REVIEWS_AUTOSCROLL = true;
 
     const $wrap=jQuery('#oec-live-wrap'), $track=jQuery('#oec-live-marquee-track');
-    if(!$wrap.length || !editionUid){ window.OEC_STOP_REVIEWS_AUTOSCROLL=false; return; }
+    if(!$wrap.length || !/^te-[A-Za-z0-9]{14}$/.test(editionUid||'')){ window.OEC_STOP_REVIEWS_AUTOSCROLL=false; return; }
 
-    // "_cb" (cache-buster) hace que la URL sea única en cada carga de página, para que
-    // ninguna caché externa por delante del servidor (CDN/proxy) pueda servir una
-    // respuesta vieja de otro origen. No afecta la caché propia del PHP, que se arma
-    // con action+params, sin este parámetro.
-    const url=`${OEC_API.auditoriumSessions}${editionUid}/auditorium-sessions&_cb=${Date.now()}`;
+    // Como mucho 6 segundos: mientras tanto, el carrusel de opiniones espera. Si el dominio no está registrado o no
+    // hay respuesta, la ficha sigue sin el anuncio.
+    const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),6000);
     try{
-        const res=await fetch(url);
-        if(!res.ok) throw new Error('Error en la respuesta del proxy: '+res.status);
+        const res=await fetch(OEC_API.liveSessions+editionUid,{signal:ctl.signal,credentials:'omit'});
+        if(!res.ok) throw new Error('Respuesta '+res.status);
         const data=await res.json();
         if(!data.sessions || !data.sessions.length){ window.OEC_STOP_REVIEWS_AUTOSCROLL=false; return; }
 
         const now=new Date();
         const futureSessions=data.sessions
-            .filter(s=>new Date(s.acSesion.inicio)>now)
-            .sort((a,b)=>new Date(a.acSesion.inicio)-new Date(b.acSesion.inicio));
+            .filter(s=>s && s.name && new Date(s.start)>now)
+            .sort((a,b)=>new Date(a.start)-new Date(b.start));
         if(!futureSessions.length){ window.OEC_STOP_REVIEWS_AUTOSCROLL=false; return; }
 
         const formatter=new Intl.DateTimeFormat(undefined,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',hour12:false});
-        const itemsHtml=futureSessions.map(s=>`
-            <span class="oec-live-item">
-                <span class="oec-live-dot"></span>
-                <span class="oec-live-tag">EN VIVO</span>
-                ${formatter.format(new Date(s.acSesion.inicio))} hs: "${s.nombre}"
-            </span>
-        `).join('');
-        $track.html(itemsHtml);
+        // El nombre va como texto: nunca se interpreta como HTML.
+        $track.empty().append(futureSessions.map(s=>jQuery('<span class="oec-live-item"><span class="oec-live-dot"></span> <span class="oec-live-tag">EN VIVO</span> </span>')
+            .append(document.createTextNode(`${formatter.format(new Date(s.start))} hs: "${s.name}"`))));
         $wrap.css('display','block');
 
         // Hay sesión próxima: el anuncio se muestra y el carrusel de reviews
@@ -261,8 +256,10 @@ async function initLiveSessionsMarquee(editionUid){
             });
         });
     }catch(err){
-        console.error('Error cargando sesiones del auditorio:', err);
+        console.warn('[OEC] Sin anuncio de sesiones en vivo:', err && err.message);
         window.OEC_STOP_REVIEWS_AUTOSCROLL=false;
+    }finally{
+        clearTimeout(timer);
     }
 }
 

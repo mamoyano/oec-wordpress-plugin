@@ -3418,3 +3418,18 @@ Etapa 3, parte 3 (`docs/socios-herramientas.md` de Lead Journey). Necesita antes
   Vale para los envíos masivos, las pruebas y las automatizaciones. Sin `{precio}`, sale igual.
 - El Worker no convierte "XX" en vacío a propósito: los plugins anteriores pasarían a usar el precio de Argentina.
   Solo evita que "XX" pise un país que ya se sabe.
+
+## v1.5.40 — El anuncio de sesiones en vivo lo maneja Lead Journey (2026-11-30)
+
+Necesita antes el Worker con `GET /v1/sessions` (`src/sessions.js` de Lead Journey).
+
+- **Problema:** `onlineeducation.center/endpoints.php` solo le da permiso a `https://g-se.com`. En biokinetics.site el
+  navegador lo bloquea, y con ese permiso pasaría lo mismo en cualquier otro dominio. Además devuelve datos de Zoom.
+- **Ahora:** `initLiveSessionsMarquee()` pide `https://journey.oe.center/v1/sessions?edition=te-…`. Responde solo a las
+  comunidades y a los sitios activos del registro (los automáticos, si avisaron en los últimos 7 días), con el nombre y
+  el inicio de las sesiones futuras: `{ sessions: [{ name, start }] }`. El dominio no es una clave: otro programa puede
+  falsificarlo. Por eso no manda nada más.
+- El nombre se agrega **como texto**, nunca como HTML. La espera se corta a los 6 segundos y libera el carrusel. Sin
+  permiso, sin respuesta o sin sesiones: sin anuncio, y el resto de la ficha sigue igual.
+- **No dar de baja `endpoints.php`** hasta que todos los sitios, incluido G-SE, tengan la 1.5.40: los anteriores lo
+  siguen usando.
