@@ -161,7 +161,7 @@ if (!class_exists('OEC_Ajax')) {
             $cuerpo .= "Nombre:         {$name} {$lastname}\n";
             $cuerpo .= "Email:          {$email}\n";
             $cuerpo .= "Teléfono:       " . ($phone ?: '—') . "\n";
-            $cuerpo .= "País:           {$country}\n";
+            $cuerpo .= "País:           " . ($country !== '' && strtoupper($country) !== 'XX' ? $country : '—') . "\n";
             if ($question !== '') $cuerpo .= "\nConsulta:\n{$question}\n";
             $cuerpo .= "\n— Enviado desde el plugin OEC WordPress";
 

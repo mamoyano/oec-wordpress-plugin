@@ -503,6 +503,16 @@ function setCountryCurrency(){
     }).catch(()=>{ getRegPrices(OEC_TRAINING_DATA.id,OEC_TRAINING_DATA.prices.total,'AR','ARS'); updateOecRegionUI(); });
 }
 
+// v1.5.39: en una ficha cerrada no hay precios ni selector, pero la consulta ("Avísame cuando abra") también lleva
+// el país. Si no se puede saber, queda "XX" (desconocido).
+function setFormCountry(){
+    fetch(OEC_API.initPrefs,{cache:'no-store'}).then(r=>r.json())
+    .then(data=>{
+        const c=[qsp('country'),data.country].map(x=>String(x||'').toUpperCase()).find(x=>/^[A-Z]{2}$/.test(x));
+        if(c) jQuery('.oec-more-info-form').attr('data-country',c);
+    }).catch(()=>{});
+}
+
 // ─── SELECTOR REGIONAL (país / moneda) — imita el checkout ────
 // Todos los países (ISO 3166-1). El nombre en español sale de Intl.DisplayNames: así cada país del
 // panel tiene su CÓDIGO real. Antes era una lista de nombres sin código y, si el país no estaba entre
@@ -936,7 +946,7 @@ jQuery(document).ready(function($){
             $r.text('Enviando...');
             // UTM de la campaña con que llegó (js/oec-campaign.js): la API de OEC las guarda con la consulta.
             const camp=window.oecCampaign?window.oecCampaign.get():{};
-            $.post(oecAjaxUrl(),{action:'oec_more_info',nonce:OEC_AJAX_NONCE,embed:window.OEC_EMBED?1:0,uid:$c.data('uid'),country:$c.data('country'),locale:$c.data('locale'),name:$f.find('[name="name"]').val(),lastname:$f.find('[name="lastname"]').val(),phone:$f.find('[name="phone"]').val(),email:$f.find('[name="email"]').val(),question:($f.find('[name="question"]').val()||'').slice(0,2000),utm_source:camp.utm_source||'',utm_medium:camp.utm_medium||'',utm_campaign:camp.utm_campaign||'',utm_term:camp.utm_term||'',utm_content:camp.utm_content||''})
+            $.post(oecAjaxUrl(),{action:'oec_more_info',nonce:OEC_AJAX_NONCE,embed:window.OEC_EMBED?1:0,uid:$c.data('uid'),country:$c.attr('data-country'),locale:$c.data('locale'),name:$f.find('[name="name"]').val(),lastname:$f.find('[name="lastname"]').val(),phone:$f.find('[name="phone"]').val(),email:$f.find('[name="email"]').val(),question:($f.find('[name="question"]').val()||'').slice(0,2000),utm_source:camp.utm_source||'',utm_medium:camp.utm_medium||'',utm_campaign:camp.utm_campaign||'',utm_term:camp.utm_term||'',utm_content:camp.utm_content||''})
             .done(res=>{ $r.html(res.success?`<div class="oec-success"><i class="bi bi-check-square"></i> ${res.data}</div>`:`<div class="oec-error"><i class="bi bi-x-square"></i> ${res.data}</div>`); if(!res.success)$f.fadeIn(); })
             .fail(()=>{ $r.html('<div class="oec-error"><i class="bi bi-x-square"></i> Error de conexión.</div>'); $f.fadeIn(); });
         });
@@ -1011,6 +1021,8 @@ jQuery(document).ready(function($){
     // inscripción está abierta (alumnos ya inscriptos también ven esta página)
     // La API espera el UID de la EDICIÓN (no del training) — por eso edition_uid, no id
     oecSafe('initLiveSessionsMarquee', () => { const p = initLiveSessionsMarquee(OEC_TRAINING_DATA.edition_uid); if (p && p.catch) p.catch(err => console.error('[OEC] initLiveSessionsMarquee', err)); });
+
+    if(!OEC_CONFIG.openEnrollment) oecSafe('setFormCountry', setFormCountry);
 
     if(OEC_CONFIG.openEnrollment){
         // Meta Pixel

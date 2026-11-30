@@ -286,7 +286,7 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
                 ['email' => $email, 'first_name' => $first, 'last_name' => $last, 'phone' => '', 'country' => (string) ($job['country'] ?? ''), 'brochure' => $brochure, 'inscripcion' => $checkout]
             );
             if ($missing === 'retry') return $end('retry', 'No se pudo obtener el precio');
-            if ($missing === 'none') return $end('failed', 'La formación no tiene precio para su país ({precio})');
+            if ($missing === 'none') return $end('failed', OEC_Mailer::no_price($job['country'] ?? ''));
             $permanent = false;
             $err = OEC_Mailer::send($email, $subject, $html, $text, OEC_Mailer::list_headers($email), $permanent);
             if ($err === '') return $end('sent', '', $subject);

@@ -80,6 +80,12 @@ if (!class_exists('OEC_Mi_Viaje')) {
             return $d . ' de ' . $months[$m - 1] . ' de ' . $y;
         }
 
+        /** El país en dos letras, o '' si no se sabe. "XX" es el valor con que empieza el formulario de la ficha. */
+        public static function known_country($country) {
+            $c = strtoupper(trim((string) $country));
+            return preg_match('/^[A-Z]{2}$/', $c) && $c !== 'XX' ? $c : '';
+        }
+
         /** Moneda en que la ficha muestra los precios a cada país. */
         private static function currency_for($country) {
             $c = strtoupper((string) $country);
@@ -90,11 +96,13 @@ if (!class_exists('OEC_Mi_Viaje')) {
 
         /**
          * {precio}: el precio para el país de la persona, de la misma API pública que la ficha ("ARS 194.400", o con el
-         * descuento vigente "ARS 116.640 (40 % de descuento)"). null = la API no respondió (reintentar); false = no tiene.
+         * descuento vigente "ARS 116.640 (40 % de descuento)"). null = la API no respondió (reintentar); false = no
+         * tiene, o no se sabe el país (v1.5.39: antes daba el de Argentina).
          */
         public static function price_text($fid, $country) {
             if (!preg_match('/^t-[A-Za-z0-9]{14}$/', (string) $fid)) return false;
-            $country = preg_match('/^[A-Z]{2}$/', strtoupper((string) $country)) ? strtoupper($country) : 'AR';
+            $country = self::known_country($country);
+            if ($country === '') return false;
             $cur = self::currency_for($country);
             $key = 'oec_mv_price_' . md5($fid . '|' . $country . '|' . $cur);
             $c = get_transient($key);
@@ -216,7 +224,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
             if (!$p) wp_send_json_error(['message' => 'Ninguna de las personas elegidas puede recibir el email.']);
             [$first, $last] = self::split_name($p['name'] ?? '');
             [$s, $html, $text, $missing] = OEC_Mailer::render(self::campaign_for($p['fid'], $subject, $body), ['email' => $p['email'], 'first_name' => $first, 'last_name' => $last, 'phone' => $p['phone'] ?? '', 'country' => $p['country'] ?? '']);
-            if ($missing) wp_send_json_error(['message' => $missing === 'none' ? 'Esa formación no tiene precio para ' . ($p['country'] ?: 'su país') . ': saca {precio} del mensaje.' : 'No se pudo obtener el precio. Prueba de nuevo en unos minutos.']);
+            if ($missing) wp_send_json_error(['message' => $missing === 'none' ? (self::known_country($p['country'] ?? '') === '' ? 'No sabemos el país de esa persona' : 'Esa formación no tiene precio para ' . $p['country']) . ': saca {precio} del mensaje.' : 'No se pudo obtener el precio. Prueba de nuevo en unos minutos.']);
             $to  = wp_get_current_user()->user_email;
             $err = OEC_Mailer::send($to, '[Prueba] ' . $s, $html, $text);
             if ($err) wp_send_json_error(['message' => $err]);
@@ -289,6 +297,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
         public static function lead($email, $uid, $name, $lastname, $phone, $country, $question, array $data = [], $open = false) {
             $token = (string) get_option('oec_token', '');
             if ($token === '' || !preg_match('/^t-[A-Za-z0-9]{14}$/', $uid)) return;
+            $country = self::known_country($country);
             $e164 = class_exists('OEC_Contacts') ? OEC_Contacts::normalize_phone($phone, $country) : '';
             wp_remote_post(self::base() . '/v1/mi-viaje/lead', [
                 'timeout'  => 3,
@@ -524,7 +533,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
             $safe = function ($v) { $v = (string) $v; return preg_match('/^[=+\-@]/', $v) ? "'" . $v : $v; };
             foreach ((array) ($data['people'] ?? []) as $p) {
                 fputcsv($out, [
-                    $safe($p['name'] ?? ''), $safe($p['email'] ?? ''), (string) ($p['phone'] ?? ''), $safe($p['country'] ?? ''), $safe($p['title'] ?? ''),
+                    $safe($p['name'] ?? ''), $safe($p['email'] ?? ''), (string) ($p['phone'] ?? ''), self::known_country($p['country'] ?? ''), $safe($p['title'] ?? ''),
                     $stages[$p['stage'] ?? 0] ?? '', $states[$p['state'] ?? ''] ?? '', $track[$p['status'] ?? ''] ?? '', $safe($p['note'] ?? ''),
                     $p['first_at'] ?? '', $p['last_at'] ?? '', $p['last_contact'] ?? '',
                 ]);
@@ -863,7 +872,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                     var nb = who.appendChild(el('a', { href: '#', 'class': 'oec-mv-name' }, p.name || p.email));
                     nb.addEventListener('click', function (e) { e.preventDefault(); openPerson(p.email); });
                     who.appendChild(el('div', { 'class': 'oec-mv-mail' }, p.email));
-                    tr.appendChild(el('td', null, p.country || ''));
+                    tr.appendChild(el('td', null, p.country === 'XX' ? '' : p.country || ''));
                     tr.appendChild(el('td', null, p.title));
                     tr.appendChild(el('td', { title: fmtDate(p.last_at) }, ago(p.last_at)));
                     tr.appendChild(el('td')).appendChild(stateTag(p));
@@ -913,7 +922,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 var draft = {};
                 function fill(tpl, p) {
                     var n = String(p.name || '').trim().split(/\s+/);
-                    var vars = { nombre: firstName(p), apellido: n.slice(1).join(' '), formacion: p.title || '', link: CFG.links[p.fid] || '', precio: '(precio para ' + (p.country || 'su país') + ')', vencimiento: '(cierre de inscripción)' };
+                    var vars = { nombre: firstName(p), apellido: n.slice(1).join(' '), formacion: p.title || '', link: CFG.links[p.fid] || '', precio: '(precio para ' + ((p.country !== 'XX' && p.country) || 'su país') + ')', vencimiento: '(cierre de inscripción)' };
                     return String(tpl || '').replace(/\{(nombre|apellido|formacion|link|precio|vencimiento)\}/g, function (m, k) { return vars[k]; });
                 }
                 function drawCompose(box) {
@@ -1010,7 +1019,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                     var head = box.appendChild(el('div', { 'class': 'oec-mv-person' }));
                     var h = head.appendChild(el('div'));
                     h.appendChild(el('h2', null, j0.name || d.who));
-                    h.appendChild(el('div', { 'class': 'oec-mv-mail' }, [d.who, j0.phone, j0.country].filter(Boolean).join(' · ')));
+                    h.appendChild(el('div', { 'class': 'oec-mv-mail' }, [d.who, j0.phone, j0.country === 'XX' ? '' : j0.country].filter(Boolean).join(' · ')));
                     var un = head.appendChild(el('button', { type: 'button', 'class': 'button' }, d.baja ? 'Volver a darla de alta' : 'Dar de baja (no recibe más emails)'));
                     un.addEventListener('click', function () {
                         if (!d.baja && !confirm('No va a recibir más emails tuyos desde el plugin. ¿Seguro?')) return;

@@ -391,6 +391,12 @@ if (!class_exists('OEC_Mailer')) {
             return [$subject, $html, $text, $missing];
         }
 
+        /** Por qué no salió un email con {precio}. */
+        public static function no_price($country) {
+            return class_exists('OEC_Mi_Viaje') && OEC_Mi_Viaje::known_country($country) === ''
+                ? 'No sabemos su país, y el email lleva {precio}' : 'La formación no tiene precio para su país ({precio})';
+        }
+
         public static function list_headers($email) {
             return ['List-Unsubscribe: <' . self::unsub_url($email) . '>', 'List-Unsubscribe-Post: List-Unsubscribe=One-Click'];
         }
@@ -577,7 +583,7 @@ if (!class_exists('OEC_Mailer')) {
                 }
                 [$subject, $html, $text, $missing] = self::render($campaign, $row);
                 if ($missing === 'none') {
-                    $wpdb->update($q, ['status' => 'failed', 'error' => 'La formación no tiene precio para su país ({precio})'], ['id' => $row['id']]);
+                    $wpdb->update($q, ['status' => 'failed', 'error' => self::no_price($row['country'] ?? '')], ['id' => $row['id']]);
                     continue;
                 }
                 if ($missing === 'retry') {

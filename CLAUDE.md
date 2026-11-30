@@ -3405,3 +3405,16 @@ Etapa 3, parte 3 (`docs/socios-herramientas.md` de Lead Journey). Necesita antes
   comunicarse (la orden le toca al socio solo si se comunicó en las últimas 2 horas).
 - **Prueba de versiones en los scripts:** con `pipefail`, `git show … | grep -q` puede fallar (SIGPIPE, código 141).
   Guardar la salida en un archivo y buscar ahí.
+
+## v1.5.39 — El país de las consultas en fichas cerradas (2026-11-30)
+
+- **Problema:** el formulario empieza con `data-country="XX"` y `setCountryCurrency()` solo corre con la inscripción
+  abierta. En **todas** las fichas cerradas la consulta salía con "XX" (también la que va a la CRM).
+- **Ficha:** `setFormCountry()` (`js/oec-formacion.js`) detecta el país en las cerradas. Si no puede, queda "XX". El
+  formulario lee `attr('data-country')` al enviar (jQuery guarda lo primero que lee con `.data()`).
+- **`OEC_Mi_Viaje::known_country()`:** dos letras, o '' si es "XX" o no es válido. Mi viaje recibe '' en lugar de "XX" y
+  no muestra "XX" (lista, persona, vista previa y CSV). El email al socio dice "—". A la CRM sigue yendo "XX".
+- **`{precio}` sin país:** el email no sale y dice por qué (`OEC_Mailer::no_price()`). Antes usaba el precio de Argentina.
+  Vale para los envíos masivos, las pruebas y las automatizaciones. Sin `{precio}`, sale igual.
+- El Worker no convierte "XX" en vacío a propósito: los plugins anteriores pasarían a usar el precio de Argentina.
+  Solo evita que "XX" pise un país que ya se sabe.
