@@ -39,13 +39,22 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
             // v1.5.37. La ficha cerrada ya ofrece avisar ("te avisará por email apenas vuelva a abrir").
             'notify' => [
                 'name'  => 'Avísame cuando abra',
-                'desc'  => 'Cuando alguien deja sus datos en la ficha de una formación con la inscripción cerrada, recibe un email cuando vuelve a abrir (una edición nueva o la misma que reabre). Revisamos tus formaciones una vez por día. Sale una sola vez por apertura y en horario de día para la persona. Se corta si se inscribe o empieza la inscripción, se da de baja, vuelve a cerrar o marcas "Se inscribió" o "No le interesa". Si la apagas, se cancelan los avisos pendientes.',
+                'desc'  => 'Cuando alguien deja sus datos en la ficha de una formación con la inscripción cerrada, recibe un email cuando vuelve a abrir: uno si hay una edición nueva y otro si es la misma. Si no sabemos qué edición era, va el segundo. Revisamos tus formaciones una vez por día. Sale una sola vez por apertura y en horario de día para la persona. Si vuelve a cerrar antes de que salga, espera la próxima apertura. Se corta si se inscribe o empieza la inscripción, se da de baja o marcas "Se inscribió" o "No le interesa". Si la apagas, se cancelan los avisos pendientes.',
                 'steps' => [
-                    1 => ['label' => 'Cuando abre la inscripción', 'need' => '{link}',
-                          'subject' => '{nombre}, ya abrió la inscripción a {formacion}',
-                          'body'    => "Hola {nombre}:\n\nDejaste tus datos para saber cuándo abría la inscripción a {formacion}. ¡Ya está abierta!\n\nAquí tienes toda la información y la inscripción:\n{link}\n\nSi tienes alguna duda, responde este email y te ayudo.\n\n¡Saludos!"],
+                    // "was": el texto hasta la 1.5.42. Si se guardó sin cambios, se usa el de ahora.
+                    1 => ['label' => 'Edición nueva: ya puede inscribirse', 'need' => '{link}',
+                          'subject' => '{nombre}, ya puedes inscribirte en la nueva edición de {formacion}',
+                          'body'    => "Hola {nombre}:\n\nDejaste tus datos para saber cuándo abría la inscripción a {formacion}. ¡Ya puedes inscribirte en la nueva edición!\n\nFecha de inicio: {inicio}\n\nAquí tienes toda la información y la inscripción:\n{link}\n\nSi tienes alguna duda, responde este email y te ayudo.\n\n¡Saludos!",
+                          'was'     => [
+                              'subject' => '{nombre}, ya abrió la inscripción a {formacion}',
+                              'body'    => "Hola {nombre}:\n\nDejaste tus datos para saber cuándo abría la inscripción a {formacion}. ¡Ya está abierta!\n\nAquí tienes toda la información y la inscripción:\n{link}\n\nSi tienes alguna duda, responde este email y te ayudo.\n\n¡Saludos!",
+                          ]],
+                    // Lead Journey no lo manda como paso 2: es el paso 1 con variant distinto de "new" (ver process()).
+                    2 => ['label' => 'La misma edición: volvió a abrir', 'need' => '{link}',
+                          'subject' => '{nombre}, volvió a abrir la inscripción a {formacion}',
+                          'body'    => "Hola {nombre}:\n\nDejaste tus datos para saber cuándo abría la inscripción a {formacion}. ¡Volvió a abrir! Puedes inscribirte hasta el {vencimiento}.\n\nAquí tienes toda la información y la inscripción:\n{link}\n\nSi tienes alguna duda, responde este email y te ayudo.\n\n¡Saludos!"],
                 ],
-                'vars'  => ['nombre', 'apellido', 'formacion', 'link', 'precio', 'vencimiento'],
+                'vars'  => ['nombre', 'apellido', 'formacion', 'link', 'precio', 'vencimiento', 'inicio'],
             ],
             // v1.5.38. {inscripcion}: el checkout en el subdominio del socio (lo manda Lead Journey con el envío).
             'recovery' => [
@@ -130,13 +139,23 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
                 $f = $saved['flows'][$flow] ?? [];
                 $out['flows'][$flow] = ['on' => !empty($f['on']), 'steps' => []];
                 foreach ($def['steps'] as $n => $st) {
+                    $mine = (array) ($f['steps'][$n] ?? []);
+                    if (isset($st['was']) && self::same_text($mine, $st['was'])) $mine = [];
                     foreach (['subject', 'body'] as $k) {
-                        $v = (string) ($f['steps'][$n][$k] ?? '');
+                        $v = (string) ($mine[$k] ?? '');
                         $out['flows'][$flow]['steps'][$n][$k] = $v !== '' ? $v : $st[$k];
                     }
                 }
             }
             return $out;
+        }
+
+        /** ¿Son el mismo asunto y mensaje? Sin mirar los espacios de los bordes ni el tipo de salto de línea. */
+        private static function same_text(array $a, array $b) {
+            foreach (['subject', 'body'] as $k) {
+                if (trim(str_replace("\r", '', (string) ($a[$k] ?? ''))) !== trim($b[$k])) return false;
+            }
+            return true;
         }
 
         private static function any_on($s) {
@@ -247,6 +266,8 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
             $step = (int) ($job['step'] ?? 0);
             $email = strtolower(sanitize_email($job['who'] ?? ''));
             $fid = (string) ($job['formation_id'] ?? '');
+            // v1.5.43: el aviso de apertura tiene dos textos. Sin saber que la edición es nueva, va el que sirve siempre.
+            if ($flow === 'notify' && $step === 1 && ($job['variant'] ?? '') !== 'new') $step = 2;
             if (!$id || !$attempt) return;
             $valid = isset(self::FLOWS[$flow]['steps'][$step]) && is_email($email) && preg_match('/^t-[A-Za-z0-9]{14}$/', $fid);
 

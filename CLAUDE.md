@@ -3466,3 +3466,19 @@ Necesita antes el Worker con `GET /v1/sessions` (`src/sessions.js` de Lead Journ
   estar cerrada. El aviso de apertura la mantiene a propósito. Los textos que el socio ya guardó no cambian.
 - **Descripción de la recuperación de checkout:** ya no promete que OEC sigue los pagos manuales o informados. La forma
   de pago no llega a Lead Journey, así que esa regla hoy no se puede aplicar. Cuando llegue, volver a explicarla.
+
+## v1.5.43 — Dos emails para el aviso de apertura (2026-12-01)
+
+Va después del Worker que manda `variant` con el aviso (`src/partner-auto.js` de Lead Journey).
+
+- **"Avísame cuando abra" tiene dos textos editables:** edición nueva (`variant = 'new'`, paso 1) y la misma edición que
+  volvió a abrir (paso 2). Lead Journey siempre manda el paso 1: `process()` pasa al 2 si `variant` no es `new`. Con un
+  Worker anterior, o si no se sabe la edición, va el 2, cuyo texto vale para los dos casos. Por eso ese texto no tiene
+  que decir "nueva edición", "se extendió" ni que las fechas no cambiaron.
+- **Lo que el socio ya guardó** queda para la edición nueva. Si guardó el texto anterior sin cambios (`was`), se usa el
+  nuevo.
+- **`{inicio}`:** la fecha de inicio. Si falta (o es asincrónica), no sale el renglón que la lleva. La lista de
+  formaciones ahora guarda `start`. Una copia anterior (dura hasta 6 horas) no lo tiene y tampoco
+  sale el renglón; antes de armar los avisos, el sitio ya pide una lista nueva.
+- **Si la inscripción cierra antes de mandar el aviso**, el Worker deja el pedido esperando la próxima apertura.
+  Reconoce ese caso por el texto exacto `La inscripción volvió a cerrar`: **no cambiarlo** (`SITE_CLOSED` en el Worker).

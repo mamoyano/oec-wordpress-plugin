@@ -65,7 +65,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
 
         /* ── Variables del email: vencimiento y precio ─────────────────── */
 
-        /** La formación del socio ({ id, title, slug, enrollment_end, async }) o null. */
+        /** La formación del socio ({ id, title, slug, start, enrollment_end, async }) o null. */
         public static function formation($fid) {
             foreach (self::formations() as $f) if ($f['id'] === $fid) return $f;
             return null;
@@ -80,9 +80,19 @@ if (!class_exists('OEC_Mi_Viaje')) {
         /** {vencimiento}: "15 de diciembre de 2026", el día en que cierra la inscripción ('' si no tiene). */
         public static function deadline_text($fid) {
             $f = self::formation((string) $fid);
-            if (!$f || $f['async'] || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['enrollment_end'])) return '';
+            return $f && !$f['async'] ? self::date_text($f['enrollment_end']) : '';
+        }
+
+        /** {inicio}: el día en que empieza ('' si no tiene o es asincrónica). */
+        public static function start_text($fid) {
+            $f = self::formation((string) $fid);
+            return $f && !$f['async'] ? self::date_text($f['start'] ?? '') : '';
+        }
+
+        private static function date_text($ymd) {
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $ymd)) return '';
             $months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-            [$y, $m, $d] = array_map('intval', explode('-', $f['enrollment_end']));
+            [$y, $m, $d] = array_map('intval', explode('-', $ymd));
             return $d . ' de ' . $months[$m - 1] . ' de ' . $y;
         }
 
@@ -322,7 +332,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
 
         /* ── Formaciones del socio (de la API de OEC) ────────────────────── */
 
-        /** [{ id, title, slug, enrollment_end, edition, async }] de todas las formaciones del token. Caché de 6 horas. */
+        /** [{ id, title, slug, start, enrollment_end, edition, async }] de todas las formaciones del token. Caché de 6 horas. */
         public static function formations() {
             $cached = get_transient('oec_mv_forms');
             if (is_array($cached)) return $cached;
@@ -358,6 +368,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                         'id'             => $t['id'],
                         'title'          => (string) ($t['title'] ?? ''),
                         'slug'           => (string) ($t['slug'] ?? ''),
+                        'start'          => substr((string) ($t['start'] ?? ''), 0, 10),
                         'enrollment_end' => substr((string) ($t['enrollment_end'] ?? ''), 0, 10),
                         'edition'        => (int) ($t['edition_number'] ?? 0),
                         'async'          => strpos(strtoupper((string) ($t['synchronicity'] ?? '')), 'ASYNC') === 0,
@@ -1144,7 +1155,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                             var prev = g.appendChild(el('div', { 'class': 'oec-mv-prev' }));
                             var redraw = function () {
                                 var checkout = /\{inscripcion\}/.test(body.value);
-                                var v = { nombre: 'Ana', apellido: 'Pérez', formacion: '(nombre de la formación)', link: checkout ? '[Ver la formación]' : '[Ver la formación e inscribirme]', brochure: '[Ver el programa (PDF)]', inscripcion: '[Terminar mi inscripción]', precio: '(precio para su país)', vencimiento: '(cierre de inscripción)' };
+                                var v = { nombre: 'Ana', apellido: 'Pérez', formacion: '(nombre de la formación)', link: checkout ? '[Ver la formación]' : '[Ver la formación e inscribirme]', brochure: '[Ver el programa (PDF)]', inscripcion: '[Terminar mi inscripción]', precio: '(precio para su país)', vencimiento: '(cierre de inscripción)', inicio: '(fecha de inicio)' };
                                 var fl = function (t) { return t.replace(/\{(\w+)\}/g, function (m, k) { return v[k] || m; }); };
                                 prev.replaceChildren(el('strong', null, 'Vista previa: ' + fl(subj.value)));
                                 prev.appendChild(document.createTextNode(fl(body.value)));

@@ -27,7 +27,7 @@ if (!class_exists('OEC_Mailer')) {
         const BATCH_CRON    = 15;   // mails por pasada de cron
         const BATCH_AJAX    = 3;    // mails por pedido del navegador
         const DAILY_DEFAULT = 400;  // Gmail gratis: ~500 destinatarios por día
-        const VARS          = ['nombre', 'apellido', 'email', 'telefono', 'pais', 'formacion', 'link', 'precio', 'vencimiento', 'brochure', 'inscripcion'];
+        const VARS          = ['nombre', 'apellido', 'email', 'telefono', 'pais', 'formacion', 'link', 'precio', 'vencimiento', 'inicio', 'brochure', 'inscripcion'];
 
         // Después de un envío sin confirmar se espera: si Gmail está caído, la lista no queda toda sin confirmar.
         const HOLD          = 15 * MINUTE_IN_SECONDS;
@@ -355,6 +355,7 @@ if (!class_exists('OEC_Mailer')) {
                 'link'      => $campaign['training_link'],
                 // v1.5.34: fecha de cierre de la inscripción y precio en la moneda del país de la persona (Mi viaje).
                 'vencimiento' => class_exists('OEC_Mi_Viaje') ? OEC_Mi_Viaje::deadline_text($campaign['training_uid'] ?? '') : '',
+                'inicio'      => class_exists('OEC_Mi_Viaje') ? OEC_Mi_Viaje::start_text($campaign['training_uid'] ?? '') : '',
                 'precio'      => '',
                 // Solo en las automatizaciones; en un envío masivo queda como está escrito.
                 'brochure'    => (string) ($c['brochure'] ?? '{brochure}'),
@@ -413,6 +414,8 @@ if (!class_exists('OEC_Mailer')) {
         public static function render(array $campaign, array $c) {
             $vars    = self::vars_for($c, $campaign);
             $missing = '';
+            // Sin fecha de inicio, no va el renglón que la menciona.
+            if ($vars['inicio'] === '') $campaign['body'] = preg_replace('/^.*\{inicio\}.*(?:\R\R?|\z)/mu', '', $campaign['body']) ?? $campaign['body'];
             if (strpos($campaign['subject'] . $campaign['body'], '{precio}') !== false) {
                 $p = class_exists('OEC_Mi_Viaje') ? OEC_Mi_Viaje::price_text($campaign['training_uid'] ?? '', $c['country'] ?? '') : null;
                 if (is_string($p) && $p !== '') $vars['precio'] = $p;
