@@ -3496,3 +3496,11 @@ Pedido de Mario: los socios creían que "Mi viaje" era su propio viaje dentro de
   hablar de la misma pantalla. "Token de Lead Journey" (Configuración, cuando corresponde) sí se refiere al sistema.
 - **"Enviarme una prueba":** si la lista guardada es de antes de la 1.5.43 (sin `start`), pide una nueva. En
   biokinetics.site la prueba salió sin la fecha de inicio por eso. Si la API no responde, usa la guardada.
+
+## v1.5.45 — Textos: la opción SÍ/NO y lo que quedaba del nombre anterior (2026-12-01)
+
+- **Con OEC atendiendo (SÍ):** la pantalla ya no invita a desactivar "¿Equipo de Ventas de OEC?" para ver los contactos.
+  Explica por qué ve solo cantidades y pide escribir a OEC antes de cambiar la opción: también cambia quién recibe y
+  responde las consultas, y no recupera los contactos anteriores. **No volver a sugerir ese cambio como solución.**
+- **Nombre:** salieron los "tu viaje" y el CSV ahora es `lead-journey-AAAA-MM-DD.csv` (sale de `OEC_Mi_Viaje::NAME`).
+  Al cambiar un nombre, buscar también los mensajes que no están a la vista, sus variantes y los nombres de archivo.

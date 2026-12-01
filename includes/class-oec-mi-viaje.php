@@ -256,7 +256,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
             [$subject, $body] = self::mail_from_post();
             $stage  = (int) ($_POST['stage'] ?? 0);
             $people = self::chosen_people();
-            if (!$people) wp_send_json_error(['message' => 'Ninguna de las personas elegidas puede recibir el email (dadas de baja o ya no están en tu viaje).']);
+            if (!$people) wp_send_json_error(['message' => 'Ninguna de las personas elegidas puede recibir el email (dadas de baja o ya no están en tu lista).']);
             global $wpdb;
             $now = current_time('mysql', true);
             $by = [];
@@ -549,7 +549,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
             $track  = class_exists('OEC_Contacts') ? OEC_Contacts::STATUSES : [];
             nocache_headers();
             header('Content-Type: text/csv; charset=utf-8');
-            header('Content-Disposition: attachment; filename="mi-viaje-' . gmdate('Y-m-d') . '.csv"');
+            header('Content-Disposition: attachment; filename="' . sanitize_title(self::NAME) . '-' . gmdate('Y-m-d') . '.csv"');
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, ['Nombre', 'Email', 'Teléfono', 'País', 'Formación', 'Etapa', 'Estado', 'Seguimiento', 'Nota', 'Primera consulta', 'Último movimiento', 'Último contacto']);
@@ -830,7 +830,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                     if (!d.subdomain) mb.appendChild(el('div', { 'class': 'oec-mv-dim' }, 'Todavía no sabemos el subdominio de tu checkout: las inscripciones aparecen después del próximo registro diario del sitio.'));
                     if (!d.total) {
                         main.appendChild(el('div', { 'class': 'oec-mv-box' })).appendChild(el('div', { 'class': 'oec-mv-msg' },
-                            CFG.oec ? 'Todavía no hay personas en tu viaje.' : 'Todavía no hay personas en tu viaje. Aparecen cuando alguien deja sus datos en el formulario de una ficha o empieza la inscripción en tu checkout.'));
+                            CFG.oec ? 'Todavía no hay personas para mostrar.' : 'Todavía no hay personas para mostrar. Aparecen cuando alguien deja sus datos en el formulario de una ficha o empieza la inscripción en tu checkout.'));
                     } else if (!selForm.value && d.formations && d.formations.length > 1) {
                         var fb = main.appendChild(el('div', { 'class': 'oec-mv-box' }));
                         fb.appendChild(el('h2', null, 'Por formación'));
@@ -847,7 +847,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                         });
                     }
                     listBox = main.appendChild(el('div'));
-                    if (CFG.oec) main.appendChild(el('p', { 'class': 'oec-mv-note-legal' }, 'Para ver los datos de contacto y escribirles tú, desactiva "¿Equipo de Ventas de OEC?" en Configuración.'));
+                    if (CFG.oec) main.appendChild(el('p', { 'class': 'oec-mv-note-legal' }, 'Ves cantidades y no datos de contacto porque OEC atiende las consultas de tu sitio. Si quieres atenderlas tú, escríbenos antes de cambiar "¿Equipo de Ventas de OEC?": también cambia quién recibe y responde las consultas, y no recupera los contactos anteriores.'));
                 }
 
                 /* ── Lista de una etapa ── */
