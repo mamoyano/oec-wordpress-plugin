@@ -382,9 +382,9 @@ if (!class_exists('OEC_Admin')) {
 
                         <div class="card" style="margin: 0; padding: 20px;">
                             <span class="dashicons dashicons-chart-bar" style="font-size: 40px; width: 40px; height: 40px; color: <?php echo $color; ?>;"></span>
-                            <h3>Mi viaje</h3>
+                            <h3><?php echo esc_html(OEC_Mi_Viaje::NAME); ?></h3>
                             <p>Las personas que consultaron por tus formaciones, en qué etapa están y cuántas se inscribieron. Escríbeles por WhatsApp o por email.</p>
-                            <a href="<?php echo admin_url('admin.php?page=oec-mi-viaje'); ?>" class="button button-secondary">Ver Mi viaje</a>
+                            <a href="<?php echo admin_url('admin.php?page=oec-mi-viaje'); ?>" class="button button-secondary">Ver <?php echo esc_html(OEC_Mi_Viaje::NAME); ?></a>
                         </div>
 
                         <div class="card" style="margin: 0; padding: 20px;">
@@ -457,7 +457,7 @@ if (!class_exists('OEC_Admin')) {
                             <h2 style="margin-top:0;">Enviar emails desde tu Gmail</h2>
                             <p class="description" style="margin-bottom: 16px; max-width: 800px;">
                                 Conecta tu cuenta de Google y los emails que envíes a tus contactos desde
-                                <a href="<?php echo esc_url(admin_url('admin.php?page=oec-mi-viaje')); ?>">Mi viaje</a> salen
+                                <a href="<?php echo esc_url(admin_url('admin.php?page=oec-mi-viaje')); ?>"><?php echo esc_html(OEC_Mi_Viaje::NAME); ?></a> salen
                                 automáticamente desde tu Gmail (o Google Workspace): con tu nombre, quedan en tus "Enviados" y
                                 las respuestas te llegan ahí. El permiso es solo para enviar: no se puede leer tu correo.
                             </p>
@@ -491,7 +491,7 @@ if (!class_exists('OEC_Admin')) {
                                 <span id="oec-gmail-test-msg" style="font-size: 13px;"></span>
                             </p>
                             <?php if (!$g_email) : ?>
-                                <p class="description">Sin conectar tu cuenta también puedes escribirles: en Mi viaje, el botón de email de cada persona abre el mensaje en tu programa de correo.</p>
+                                <p class="description">Sin conectar tu cuenta también puedes escribirles: en <?php echo esc_html(OEC_Mi_Viaje::NAME); ?>, el botón de email de cada persona abre el mensaje en tu programa de correo.</p>
                             <?php endif; ?>
 
                             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="margin-top: 16px;">

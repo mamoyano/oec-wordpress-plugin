@@ -3482,3 +3482,17 @@ Va después del Worker que manda `variant` con el aviso (`src/partner-auto.js` d
   sale el renglón; antes de armar los avisos, el sitio ya pide una lista nueva.
 - **Si la inscripción cierra antes de mandar el aviso**, el Worker deja el pedido esperando la próxima apertura.
   Reconoce ese caso por el texto exacto `La inscripción volvió a cerrar`: **no cambiarlo** (`SITE_CLOSED` en el Worker).
+
+## v1.5.44 — "Mi viaje" ahora se llama "Lead Journey" (2026-12-01)
+
+Pedido de Mario: los socios creían que "Mi viaje" era su propio viaje dentro de la empresa.
+
+- **El nombre visible está en `OEC_Mi_Viaje::NAME`** (menú, título, tarjeta de inicio y la sección de Gmail). No
+  escribirlo a mano en otro lado.
+- **Lo interno no cambia:** la dirección (`page=oec-mi-viaje`), las clases, las opciones, las tablas y `/v1/mi-viaje/*`.
+  Así siguen funcionando los enlaces guardados y el Worker. En los comentarios y en las notas anteriores, "Mi viaje" es
+  esta pantalla, y "Lead Journey", el sistema de OEC.
+- **En los avisos para el socio, el sistema es "OEC":** "Tu último cambio todavía no llegó a OEC". Si no, parecería
+  hablar de la misma pantalla. "Token de Lead Journey" (Configuración, cuando corresponde) sí se refiere al sistema.
+- **"Enviarme una prueba":** si la lista guardada es de antes de la 1.5.43 (sin `start`), pide una nueva. En
+  biokinetics.site la prueba salió sin la fecha de inicio por eso. Si la API no responde, usa la guardada.

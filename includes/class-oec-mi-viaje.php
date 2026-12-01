@@ -1,6 +1,6 @@
 <?php
 /**
- * wp-admin → OEC → Mi viaje (v1.5.33): el viaje de los leads del socio, armado en Lead Journey
+ * wp-admin → OEC → Lead Journey (v1.5.33; hasta la 1.5.43 se llamaba "Mi viaje"): el viaje de los leads del socio, armado en Lead Journey
  * (journey.oe.center, src/mi-viaje.js; diseño en docs/socios-herramientas.md de Lead Journey).
  *
  * - Etapas: Identificado (dejó sus datos en el formulario de la ficha), Considerando (preguntó precio, cuotas,
@@ -20,6 +20,9 @@ if (!defined('ABSPATH')) exit;
 
 if (!class_exists('OEC_Mi_Viaje')) {
     class OEC_Mi_Viaje {
+        /** Cómo se llama para el socio (hasta la 1.5.43, "Mi viaje"). Solo cambia lo que se ve: la dirección y los nombres internos siguen igual. */
+        const NAME = 'Lead Journey';
+
         const NONCE = 'oec_mv';
         const STAGES = [2 => 'Identificado', 3 => 'Considerando', 4 => 'Decidiendo', 5 => 'Alumno'];
         const WA_DEFAULTS = [
@@ -60,7 +63,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
         }
 
         public static function menu() {
-            add_submenu_page('oec-main', 'Mi viaje', 'Mi viaje', 'manage_options', 'oec-mi-viaje', [__CLASS__, 'render_page'], 2);
+            add_submenu_page('oec-main', self::NAME, self::NAME, 'manage_options', 'oec-mi-viaje', [__CLASS__, 'render_page'], 2);
         }
 
         /* ── Variables del email: vencimiento y precio ─────────────────── */
@@ -567,7 +570,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
 
         public static function render_page() {
             if (!get_option('oec_token')) {
-                echo '<div class="wrap"><h1>Mi viaje</h1><p>Configura tu API Token en la pestaña de Configuración.</p></div>';
+                echo '<div class="wrap"><h1>' . esc_html(self::NAME) . '</h1><p>Configura tu API Token en la pestaña de Configuración.</p></div>';
                 return;
             }
             if (class_exists('OEC_Mi_Viaje_Auto')) OEC_Mi_Viaje_Auto::queue_unsubs(); // por si quedó alguna baja sin avisar
@@ -673,7 +676,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 @media (max-width: 782px) { .oec-mv-hist li { grid-template-columns: 1fr; gap: 2px; } }
             </style>
             <div class="wrap oec-mv" id="oec-mv">
-                <h1>Mi viaje</h1>
+                <h1><?php echo esc_html(self::NAME); ?></h1>
                 <p class="oec-mv-sub">
                     <?php if (self::oec_attends()) : ?>
                         Las consultas de tu sitio las atiende el equipo de OEC. Aquí ves en qué etapa está cada persona que se interesó por tus formaciones, y cuántas se inscribieron.
@@ -750,7 +753,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 }
                 function failMsg(res) {
                     var c = res && res.data && res.data.code;
-                    return c === 401 ? 'Lead Journey no reconoce el token de este sitio. Revisa el API Token en Configuración.'
+                    return c === 401 ? 'OEC no reconoce el token de este sitio. Revisa el API Token en Configuración.'
                         : 'No se pudo cargar. Prueba de nuevo en un rato.';
                 }
                 function msg(text, cls) { main.replaceChildren(el('div', { 'class': cls || 'oec-mv-msg' }, text)); }
@@ -1127,7 +1130,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                         var w = main.appendChild(el('div', { 'class': 'oec-mv-err' }, 'Los emails salen desde tu Gmail. Para prender una automatización, '));
                         w.appendChild(el('a', { href: CFG.config }, 'conecta tu cuenta de Google'));
                     }
-                    if (!d.synced) main.appendChild(el('div', { 'class': 'oec-mv-month' }, 'El último cambio todavía no le llegó a Lead Journey. Se reintenta solo.'));
+                    if (!d.synced) main.appendChild(el('div', { 'class': 'oec-mv-month' }, 'Tu último cambio todavía no llegó a OEC. Se reintenta solo.'));
                     d.flows.forEach(function (f) {
                         var box = main.appendChild(el('div', { 'class': 'oec-mv-compose oec-mv-auto' }));
                         var h = box.appendChild(el('div'));
@@ -1208,7 +1211,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 selForm.addEventListener('change', loadFunnel);
                 selDays.addEventListener('change', loadFunnel);
                 if (CFG.migrate) {
-                    msg('Pasando tu seguimiento (estados, notas y bajas) a Mi viaje…');
+                    msg('Pasando tu seguimiento (estados, notas y bajas) a esta pantalla…');
                     post({ op: 'migrar' }).then(loadFunnel, loadFunnel);
                 } else loadFunnel();
             })();

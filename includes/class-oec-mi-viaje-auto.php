@@ -403,13 +403,16 @@ if (!class_exists('OEC_Mi_Viaje_Auto')) {
             self::schedule();
             $view = self::view();
             wp_send_json_success($view + ['message' => ($on ? 'Guardado: está prendida y vale para ' . ($flow === 'recovery' ? 'las inscripciones que empiecen' : 'las consultas que entren') . ' desde ahora.' : 'Guardado: está apagada.')
-                . ($view['synced'] ? '' : ' Todavía no pudimos avisarle a Lead Journey: se reintenta solo en unos minutos.')]);
+                . ($view['synced'] ? '' : ' Todavía no pudimos enviarle el cambio a OEC: se reintenta solo en unos minutos.')]);
         }
 
         /** El email con datos de ejemplo, solo al usuario que está en la pantalla. */
         private static function test($tpl) {
             if (!$tpl || !self::gmail_ok()) wp_send_json_error(['message' => 'Conecta tu cuenta de Google en OEC → Configuración.']);
-            $forms = array_values(array_filter(OEC_Mi_Viaje::formations(), function ($f) { return $f['slug'] !== ''; }));
+            $all = OEC_Mi_Viaje::formations();
+            // Una copia de antes de la 1.5.43 no tiene la fecha de inicio: la prueba saldría sin ese renglón.
+            if ($all && !isset($all[0]['start'])) $all = OEC_Mi_Viaje::fresh_formations() ?? $all;
+            $forms = array_values(array_filter($all, function ($f) { return $f['slug'] !== ''; }));
             $open  = array_values(array_filter($forms, function ($f) { return $f['enrollment_end'] >= current_time('Y-m-d'); }));
             $f = $open[0] ?? $forms[0] ?? null;
             if (!$f) wp_send_json_error(['message' => 'No encontramos formaciones en tu sitio.']);
