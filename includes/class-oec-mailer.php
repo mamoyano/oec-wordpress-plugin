@@ -714,7 +714,7 @@ if (!class_exists('OEC_Mailer')) {
                 'seguimiento' => [
                     'name'    => 'Seguimiento de interesados',
                     'subject' => '{nombre}, ¿te quedó alguna duda sobre {formacion}?',
-                    'body'    => "Hola {nombre}:\n\nVimos que te interesaste en {formacion} y queríamos saber si te quedó alguna duda.\n\nAquí tienes toda la información y la inscripción:\n{link}\n\nSi prefieres, responde este email y te ayudamos.\n\n¡Saludos!",
+                    'body'    => "Hola {nombre}:\n\nVimos que te interesaste en {formacion} y queríamos saber si te quedó alguna duda.\n\nAquí tienes toda la información:\n{link}\n\nSi prefieres, responde este email y te ayudamos.\n\n¡Saludos!",
                 ],
             ];
         }

@@ -3455,3 +3455,14 @@ Necesita antes el Worker con `GET /v1/sessions` (`src/sessions.js` de Lead Journ
 - **Corte de conexión al tocar "Enviar":** la pantalla avisa y no habilita otro envío. No evita que se repita si se
   recarga la página y se envía de nuevo.
 - "Aquí" en lugar de "Acá" en la plantilla inicial de seguimiento.
+
+## v1.5.42 — Doble clic en el formulario y textos (2026-12-01)
+
+- **Doble clic en "Quiero más información"** (`.oecMoreInfoForm`): enviaba la consulta dos veces, porque el envío
+  sale después del `fadeOut`. Ahora el formulario se bloquea (`oecSending`) desde el primer envío y **se libera solo si
+  hay un error**, para poder reintentar. Si el envío llegó pero se perdió la respuesta, un reintento todavía puede
+  duplicarlo: no hay control en el servidor.
+- **Plantillas de seguimiento:** "Aquí tienes toda la información:", sin "y la inscripción", porque la formación puede
+  estar cerrada. El aviso de apertura la mantiene a propósito. Los textos que el socio ya guardó no cambian.
+- **Descripción de la recuperación de checkout:** ya no promete que OEC sigue los pagos manuales o informados. La forma
+  de pago no llega a Lead Journey, así que esa regla hoy no se puede aplicar. Cuando llegue, volver a explicarla.

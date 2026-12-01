@@ -31,7 +31,7 @@ if (!class_exists('OEC_Mi_Viaje')) {
 
         const MAIL_DEFAULTS = [
             2 => ['subject' => '{nombre}, ¿te quedó alguna duda sobre {formacion}?',
-                  'body'    => "Hola {nombre}:\n\nTe escribo porque consultaste por {formacion}. ¿Te quedó alguna duda?\n\nAquí tienes toda la información y la inscripción:\n{link}\n\nSi prefieres, responde este email y te ayudo.\n\n¡Saludos!"],
+                  'body'    => "Hola {nombre}:\n\nTe escribo porque consultaste por {formacion}. ¿Te quedó alguna duda?\n\nAquí tienes toda la información:\n{link}\n\nSi prefieres, responde este email y te ayudo.\n\n¡Saludos!"],
             3 => ['subject' => '{nombre}, precio y fechas de {formacion}',
                   'body'    => "Hola {nombre}:\n\nTe cuento lo que me consultaste de {formacion}: el precio para tu país es {precio}.\n\nToda la información, las fechas y la inscripción:\n{link}\n\nSi tienes cualquier otra duda, responde este email.\n\n¡Saludos!"],
             4 => ['subject' => '{nombre}, ¿te ayudo a terminar tu inscripción?',

@@ -939,13 +939,17 @@ jQuery(document).ready(function($){
     $doc.on('submit','.oecMoreInfoForm',function(e){
         e.preventDefault();
         const $f=$(this), $c=$f.closest('.oec-more-info-form'), $r=$c.find('.oec-form-response');
+        // v1.5.42: un doble clic lo enviaba dos veces. Se libera solo si hay un error, para poder reintentar.
+        if($f.data('oecSending')) return;
+        $f.data('oecSending',true);
+        const retry=()=>{ $f.data('oecSending',false); $f.fadeIn(); };
         $f.fadeOut(200,()=>{
             $r.text('Enviando...');
             // UTM de la campaña con que llegó (js/oec-campaign.js): la API de OEC las guarda con la consulta.
             const camp=window.oecCampaign?window.oecCampaign.get():{};
             $.post(oecAjaxUrl(),{action:'oec_more_info',nonce:OEC_AJAX_NONCE,embed:window.OEC_EMBED?1:0,uid:$c.data('uid'),country:$c.attr('data-country'),locale:$c.data('locale'),name:$f.find('[name="name"]').val(),lastname:$f.find('[name="lastname"]').val(),phone:$f.find('[name="phone"]').val(),email:$f.find('[name="email"]').val(),question:($f.find('[name="question"]').val()||'').slice(0,2000),utm_source:camp.utm_source||'',utm_medium:camp.utm_medium||'',utm_campaign:camp.utm_campaign||'',utm_term:camp.utm_term||'',utm_content:camp.utm_content||''})
-            .done(res=>{ $r.html(res.success?`<div class="oec-success"><i class="bi bi-check-square"></i> ${res.data}</div>`:`<div class="oec-error"><i class="bi bi-x-square"></i> ${res.data}</div>`); if(!res.success)$f.fadeIn(); })
-            .fail(()=>{ $r.html('<div class="oec-error"><i class="bi bi-x-square"></i> Error de conexión.</div>'); $f.fadeIn(); });
+            .done(res=>{ $r.html(res.success?`<div class="oec-success"><i class="bi bi-check-square"></i> ${res.data}</div>`:`<div class="oec-error"><i class="bi bi-x-square"></i> ${res.data}</div>`); if(!res.success)retry(); })
+            .fail(()=>{ $r.html('<div class="oec-error"><i class="bi bi-x-square"></i> Error de conexión.</div>'); retry(); });
         });
     });
     $doc.on('focusin focusout','.oecMoreInfoForm input, .oecMoreInfoForm textarea',function(e){ $(this).closest('.oecMoreInfoForm').find('button').toggleClass('btn-active',e.type==='focusin'); });
