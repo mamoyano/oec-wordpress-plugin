@@ -70,3 +70,25 @@
     updateCountdowns();
     setInterval(updateCountdowns, 1000);
 })();
+
+// Listado con filtros ([oec-list filtros="…"]): botón "Filtros" en celular, ordenar al
+// elegir en el menú (sin botón) y no mandar la búsqueda vacía. Sin JS: el formulario tiene
+// su botón "Buscar" y la columna de filtros queda abierta.
+(function(){
+    document.querySelectorAll('.oec-flt').forEach(function(root){
+        root.classList.add('oec-flt--js');
+        var side = root.querySelector('.oec-flt-side');
+        var btn  = root.querySelector('.oec-flt-toggle');
+        if (side && btn) btn.addEventListener('click', function(){
+            var open = side.classList.toggle('is-open');
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        var form = root.querySelector('.oec-flt-bar');
+        if (!form) return;
+        var sel = form.querySelector('select[name="oec_order"]');
+        if (sel) sel.addEventListener('change', function(){ form.requestSubmit ? form.requestSubmit() : form.submit(); });
+        form.addEventListener('submit', function(){
+            form.querySelectorAll('input[name="q"], select[name="oec_order"]').forEach(function(el){ if (!el.value) el.disabled = true; });
+        });
+    });
+})();

@@ -1,6 +1,10 @@
 <?php
+require_once __DIR__ . '/trait-oec-list-filters.php';
+
 if (!class_exists('OEC_Shortcodes')) {
     class OEC_Shortcodes {
+        use OEC_List_Filters; // [oec-list filtros="…"]: búsqueda, filtros, orden y paginación (trait-oec-list-filters.php)
+
         private $twig;
 
         public function __construct() {
@@ -161,6 +165,24 @@ if (!class_exists('OEC_Shortcodes')) {
             // Varios [oec-list] en la misma página: sus listados se piden en paralelo
             // antes de renderizar (ver prefetch_page()).
             add_action('template_redirect', [$this, 'prefetch_page'], 5);
+
+            // Listado con filtros: cada combinación de filtros/página es una URL distinta con el mismo
+            // contenido de fondo → noindex (siguen los links a las fichas). La página sin parámetros se indexa.
+            add_filter('wp_robots', function ($robots) {
+                if (is_admin() || !is_singular()) return $robots;
+                foreach (self::flt_params() as $p) {
+                    if (isset($_GET[$p]) && $_GET[$p] !== '') {
+                        $post = get_queried_object();
+                        if ($post instanceof WP_Post && strpos($post->post_content, 'filtros=') !== false && has_shortcode($post->post_content, 'oec-list')) {
+                            $robots['noindex'] = true;
+                            $robots['follow']  = true;
+                            unset($robots['index']);
+                        }
+                        break;
+                    }
+                }
+                return $robots;
+            });
 
             // 4. jQuery + CSS/JS del plugin, solo en la página de formación — es el
             // único lugar del plugin que usa jQuery (js/oec-formacion.js), así que
@@ -374,6 +396,7 @@ if (!class_exists('OEC_Shortcodes')) {
             foreach ($matches as $m) {
                 if ($m[1] === '[' && $m[6] === ']') continue; // [[oec-list]] escapado: no se ejecuta
                 $raw      = shortcode_parse_atts($m[3]);
+                if (is_array($raw) && trim((string) ($raw['filtros'] ?? '')) !== '') continue; // usa el catálogo, no la API
                 $endpoint = $this->prepare_list(is_array($raw) ? $raw : [])['endpoint'];
                 $jobs[$endpoint] = ['key' => 'oec_cache_pg_' . md5($endpoint), 'kind' => 'paginated', 'endpoint' => $endpoint, 'ttl' => 21600];
             }
@@ -421,6 +444,11 @@ if (!class_exists('OEC_Shortcodes')) {
         }
 
         public function render_list($atts) {
+            if (is_array($atts) && trim((string) ($atts['filtros'] ?? '')) !== '') {
+                return oec_debug_time('Shortcode [oec-list filtros]', function () use ($atts) {
+                    return $this->render_filtered_list($atts);
+                });
+            }
             $prepared = $this->prepare_list($atts);
             $atts     = $prepared['atts'];
             $endpoint = $prepared['endpoint'];
@@ -504,7 +532,8 @@ if (!class_exists('OEC_Shortcodes')) {
             $rev_count    = intval($row['reviews_summary']['count'] ?? 0);
             $rev_avg      = (float) ($row['reviews_summary']['average'] ?? 0);
             $title        = self::plain($row['title'] ?? '');
-            $org          = self::plain($row['organization']['data']['name'] ?? '');
+            // El listado de la API trae la organización sin "data" ({id, name, slug…}); se aceptan las dos formas.
+            $org          = self::plain($row['organization']['data']['name'] ?? $row['organization']['name'] ?? '');
             $image_file   = basename((string) wp_parse_url((string) ($row['image'] ?? ''), PHP_URL_PATH));
             $url          = get_site_url() . '/formacion/' . ($row['slug'] ?? '');
 

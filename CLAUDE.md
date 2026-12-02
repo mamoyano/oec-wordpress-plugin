@@ -133,6 +133,10 @@ Mario hizo un cambio manual mientras tanto).
 
 ## `[oec-list]` — vidriera simple de pocas formaciones (rehecho 2026-09-26)
 
+**Desde la 1.5.46 vuelve a tener filtros, pero solo con `filtros="…"`** (pedido de Mario, 2026-12-02, para
+socios con muchas formaciones): ver "Listado con filtros" al final. Sin ese atributo, todo lo de esta
+sección sigue igual.
+
 Decisión de Mario (2026-09-26): el plugin hace solo dos cosas — la ficha (`[oec-content]`) y
 listados CHICOS de formaciones. Todo lo demás (listado completo con filtros, landings de temática,
 docentes, opiniones, videos, blog) lo arma el tema `oec-wp-theme` con sus propios shortcodes
@@ -3504,3 +3508,63 @@ Pedido de Mario: los socios creían que "Mi viaje" era su propio viaje dentro de
   responde las consultas, y no recupera los contactos anteriores. **No volver a sugerir ese cambio como solución.**
 - **Nombre:** salieron los "tu viaje" y el CSV ahora es `lead-journey-AAAA-MM-DD.csv` (sale de `OEC_Mi_Viaje::NAME`).
   Al cambiar un nombre, buscar también los mensajes que no están a la vista, sus variantes y los nombres de archivo.
+
+## v1.5.46 — `[oec-list filtros="…"]`: búsqueda, filtros, orden y paginación (2026-12-02)
+
+Pedido de Mario para academiadecienciasdelejercicio.online (socio con muchas formaciones): lo mismo que
+`/formaciones` de las comunidades (que arma el TEMA), activable por shortcode en cualquier sitio.
+Da vuelta en parte la decisión del 2026-09-26 (ver la sección de `[oec-list]`), solo con el atributo.
+
+```
+[oec-list filtros="busqueda,orden,tematica,duracion,sincronicidad,tipo" tematicas="fuerza:Entrenamiento de la Fuerza, nutricion-deportiva:Nutrición Deportiva" por-pagina="12"]
+```
+- `filtros`: grupos a mostrar, en ese orden (`todos` = todos): `busqueda`, `orden` (barra de arriba) y
+  `tematica`, `tipo`, `inscripcion`, `mes`, `sincronicidad`, `modalidad`, `duracion`, `organizador`
+  (columna). Acepta alias en inglés. El viejo `filters="yes"` se sigue ignorando a propósito.
+- `tematicas`: `etiqueta:Nombre` de `wpgroup`. Sin el atributo se arman solas con las etiquetas sin
+  números (las de campaña traen año: `blackdays26`) — mejor definirlas. Varias elegidas = OR.
+- `duraciones`: cortes en horas cátedra (`lecture_hours`), default `10,40,100`.
+- `por-pagina` (1–48, default 12; `limit` como alias), `title`, `countdown`.
+- `type`, `enrollment` (también valor inicial de "Inscripción"; default `opened`), `subject-id` (AND),
+  `synchronicity`, `modality`, `search`: filtros FIJOS, se aplican antes que los del visitante.
+- URL: los mismos parámetros que el tema (`oec_subject` con comas, `oec_type`, `oec_enrollment`,
+  `oec_month`=AAAA-MM, `oec_sync`, `oec_modality`, `oec_order`, `q`) + `oec_hours`, `oec_org`, `oec_pg`.
+  Un solo listado con filtros por página. Con cualquiera de esos parámetros la página va `noindex, follow`.
+- **Precio: solo para ordenar** ("Precio: de mayor/menor"), nunca se muestra (decisión de Mario: el precio
+  real depende del país del visitante y se calcula en el navegador). Usa `prices.total` de la ficha. Las
+  que todavía no tienen precio leído van al final. Otros órdenes: sugerido (el de la API; con búsqueda,
+  coincidencias en el título primero), fecha de inicio, cierre de inscripción, más recientes
+  (`publish_start`). Abiertas siempre antes que cerradas.
+- Conteos por opción con el resto de los filtros activos (mismo criterio que el tema); opciones en 0 no
+  se muestran. Paginador: primera, última, actual ±1.
+
+**Catálogo (`includes/class-oec-catalog.php`, `OEC_Catalog`)**: el listado de la API NO trae precio ni
+horas (salen de `trainings/{id}`), así que no se puede filtrar pidiéndole a la API. Copia en la opción
+`oec_catalog` (por sitio, sin autoload): filas recortadas del listado + `_price`, `_hours`, `_pub`,
+`_teachers` (para la búsqueda), `_search`, `_open`, `_d` (cuándo se leyó la ficha).
+- **No duplica lo del tema**: no hay tarea fija. Existe solo donde se muestra un listado con filtros
+  (`oec_catalog_used`); si nadie lo usa en 14 días, la tarea la borra y no se agenda más. En las
+  comunidades nadie lo usa (ahí `/formaciones` sale de `listing.json` del tema), así que no se arma.
+- Primera visita: arma en el momento solo la primera página de abiertas (100 filas; ~8 s con el token
+  maestro de oec-test, ~1–2 s con un token de socio) y agenda la tarea.
+- **Tarea por etapas** (`oec_catalog_refresh`, evento único que se reagenda): cada corrida trabaja como
+  mucho 20 s (muchos hostings cortan WP-Cron a los 30) y guarda el avance en `oec_catalog_job`: primero
+  el listado (una página de 100 por vez; abiertas hasta 1000, cerradas hasta 300 y solo si algún listado
+  las pide), después las fichas de a 10 en paralelo. La copia anterior sigue sirviendo mientras tanto.
+  Candado `oec_catalog_lock` (2 min). Listado cada 6 h; ficha de una abierta cada 24 h; de una cerrada,
+  una vez. API caída → reintenta en 5 min sin tocar la copia.
+- "Actualizar caché" (`OEC_Api::clear_cache()`) → `OEC_Catalog::invalidate()`: relee todo en segundo
+  plano sin borrar la copia. Al desactivar el plugin se borra el evento.
+- Medido con el token maestro (357 abiertas + 300 cerradas): ~1,3 MB de opción, unas 15 corridas.
+
+**Código**: `includes/trait-oec-list-filters.php` (`OEC_List_Filters`, usado por `OEC_Shortcodes`;
+`render_list()` deriva ahí si hay `filtros`). Sin constantes en el trait (exigen PHP 8.2). Tarjetas:
+`card_html()` de siempre. CSS al final de `css/oec-formaciones.css` (clases `oec-flt-*`, no las `.art-*`
+del tema; inputs con `height … !important` porque la capa de aislamiento fija `height: auto !important`).
+JS al final de `js/oec-formaciones.js`: botón "Filtros" en ≤900 px, ordenar al cambiar el menú, sin JS
+queda el botón "Buscar" y la columna abierta.
+
+**Arreglo de paso**: `card_html()` leía la organización de `organization.data.name`, pero el listado de
+la API la manda sin `data` (`organization.name`) → las tarjetas de `[oec-list]` salían sin organizador.
+Ahora acepta las dos formas.
+

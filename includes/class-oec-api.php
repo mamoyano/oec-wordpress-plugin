@@ -389,6 +389,9 @@ if (!class_exists('OEC_Api')) {
             }
             wp_cache_delete('alloptions', 'options');
             wp_cache_delete('notoptions', 'options');
+
+            // Catálogo de [oec-list filtros]: se vuelve a leer en segundo plano (la copia sigue sirviendo).
+            if (class_exists('OEC_Catalog')) OEC_Catalog::invalidate();
         }
     }
 }
