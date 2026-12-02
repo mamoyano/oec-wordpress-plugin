@@ -197,6 +197,20 @@ if (!class_exists('OEC_Shortcodes')) {
                 // jQuery, WordPress lo vuelve a subir solo.
                 wp_script_add_data('jquery', 'group', 1);
                 wp_script_add_data('jquery-core', 'group', 1);
+                // Sin jquery-migrate en la ficha, como ya hace oec-wp-theme en las comunidades: el JS
+                // de la ficha no lo necesita, y así la ficha se comporta igual con cualquier tema.
+                // Antes, con twentytwentyfive, migrate quedaba en el <head> y jquery-core al pie:
+                // migrate corría primero y tiraba "jQuery is not defined" (biokinetics.site, 1.5.47).
+                // Si otro plugin igual pide migrate, se carga siempre después de jquery-core (en WordPress
+                // migrate no declara esa dependencia).
+                $wp_scripts = wp_scripts();
+                if (isset($wp_scripts->registered['jquery'])) {
+                    $wp_scripts->registered['jquery']->deps = array_values(array_diff($wp_scripts->registered['jquery']->deps, ['jquery-migrate']));
+                }
+                if (isset($wp_scripts->registered['jquery-migrate']) && !in_array('jquery-core', $wp_scripts->registered['jquery-migrate']->deps, true)) {
+                    $wp_scripts->registered['jquery-migrate']->deps[] = 'jquery-core';
+                }
+                wp_script_add_data('jquery-migrate', 'group', 1);
 
                 // CSS/JS de la ficha de formación solo se cargan en esa página. El
                 // HTML/Twig de data/page-formacion-testing.html (pegado a mano en el

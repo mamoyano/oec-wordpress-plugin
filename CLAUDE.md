@@ -3587,3 +3587,15 @@ Empieza a contar recién cuando Mario prende `VISITS` en `journey-visits`.**
 - **En Lead Journey, "Visitas" va aparte:** no es una etapa ni son personas. "Curioso" (chat sin email, con OEC
   atendiendo) no cambia. **Sin dato es "–" o "No disponible", nunca 0.** `visits.on` es `true`, `false` (en pausa) o
   `null` (no se sabe: la pantalla no dice que está en pausa). "Por formación" suma las que solo tienen visitas.
+
+## v1.5.48 — La ficha sin jquery-migrate, con cualquier tema (2026-12-02)
+
+En biokinetics.site (twentytwentyfive) la consola mostraba "jQuery is not defined". Desde la 1.4.7 la ficha manda
+`jquery` y `jquery-core` al pie, pero `jquery-migrate` quedaba en el `<head>` (en WordPress, cada script toma el menor
+grupo entre el suyo y el de quien lo pide): migrate corría antes que jQuery. En las comunidades no pasaba porque
+oec-wp-theme ya saca migrate del sitio público (`inc/performance.php`, `oec_dequeue_jquery_migrate`).
+
+- En la ficha, `jquery` deja de depender de `jquery-migrate` (igual que con el tema propio). Si otro plugin igual pide
+  migrate, se le agrega la dependencia de `jquery-core` y va al pie: siempre después de jQuery.
+- Probado en oec-test simulando la ficha (sin página "formacion" ni cambios en la base), con twentytwentyfive y con
+  oec-wp-theme, y con scripts de otros plugins que piden jQuery o migrate en el `<head>` o al pie.
