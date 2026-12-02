@@ -3568,3 +3568,22 @@ queda el botón "Buscar" y la columna abierta.
 la API la manda sin `data` (`organization.name`) → las tarjetas de `[oec-list]` salían sin organizador.
 Ahora acepta las dos formas.
 
+## v1.5.47 — Contador de visitas a las fichas (2026-12-02)
+
+Va después de publicar **los dos Workers**: `journey-visits`, que recibe `POST /v1/visit` **sin registros** (los automáticos
+de Cloudflare guardan la IP), y el principal, que muestra los totales (plan en `docs/contador-visitas.md` de Lead Journey).
+Si `journey-visits` no atiende la ruta, los avisos van al principal, que los registra: **comprobarlo antes de publicar.
+Empieza a contar recién cuando Mario prende `VISITS` en `journey-visits`.**
+
+- **`includes/class-oec-visits.php`** firma la ficha en el servidor e imprime `window.OEC_VISIT` en el pie (prioridad 5,
+  antes que los scripts). La firma es fija, así que sirve en caché. Ni el token ni su hash van a la página. **`sign()` y
+  `visitMessage()` del Worker tienen que armar el mismo texto:** las dos pruebas usan la misma firma fija.
+- **`initVisit()` en `js/oec-formacion.js`** avisa una vez por carga, cuando la ficha sumó 5 segundos a la vista. No usar
+  el modo `cors` (error en la consola) ni `no-referrer` (`Origin` puede llegar como `null`). Sin cookies, sin guardar nada
+  en el navegador, sin reintentos y sin frenar la ficha.
+- **No cuenta:** comunidades, fichas incrustadas, vistas previas, sesiones iniciadas, Global Privacy Control, navegadores
+  automatizados que se identifican ni un sitio local que apunte a producción. El PDF usa otra página. Se apaga en un sitio
+  con el filtro `oec_count_visits` (y vaciando la caché).
+- **En Lead Journey, "Visitas" va aparte:** no es una etapa ni son personas. "Curioso" (chat sin email, con OEC
+  atendiendo) no cambia. **Sin dato es "–" o "No disponible", nunca 0.** `visits.on` es `true`, `false` (en pausa) o
+  `null` (no se sabe: la pantalla no dice que está en pausa). "Por formación" suma las que solo tienen visitas.

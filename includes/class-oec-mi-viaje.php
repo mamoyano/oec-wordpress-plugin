@@ -617,6 +617,10 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 .oec-mv-card .l { display: block; font-weight: 600; margin-bottom: 4px; }
                 .oec-mv-card .d { display: block; font-size: 12px; color: #646970; margin-top: 4px; }
                 .oec-mv-card--final .n { color: var(--oec-mv-brand); }
+                .oec-mv-visits { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; background: #f6f7f7; border: 1px dashed #c3c4c7; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; }
+                .oec-mv-visits .l { font-weight: 600; }
+                .oec-mv-visits .n { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+                .oec-mv-visits .d { flex-basis: 100%; font-size: 12px; color: #646970; }
                 .oec-mv-month { background: #fff; border: 1px solid #dcdcde; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; color: #50575e; }
                 .oec-mv-month strong { color: #1d2327; }
                 .oec-mv-box { background: #fff; border: 1px solid #dcdcde; border-radius: 10px; padding: 0; margin-bottom: 16px; overflow: auto; }
@@ -804,11 +808,26 @@ if (!class_exists('OEC_Mi_Viaje')) {
                 drawUnsure(CFG.unsure);
 
                 var funnelBox, listBox;
+                // Las visitas son un total aparte: no son una etapa ni personas. Sin dato no es 0. v.on: true, false (en pausa) o
+                // null (Lead Journey no lo sabe en este momento: no se dice nada).
+                function num(n) { return n === null || n === undefined ? '–' : String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+$)/g, '.'); }
+                function fmtDay(s) { var p = String(s).split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+                function drawVisits(v) {
+                    var b = main.appendChild(el('div', { 'class': 'oec-mv-visits' }));
+                    b.appendChild(el('span', { 'class': 'l' }, 'Visitas a las fichas'));
+                    b.appendChild(el('span', { 'class': 'n' }, v ? (v.since ? num(v.total) : '–') : 'No disponible'));
+                    var t = !v ? 'No se pudieron cargar las visitas. El resto de la pantalla funciona igual.'
+                        : !v.since ? (v.on === false ? 'Todavía no empezamos a contar.' : 'Todavía no registramos visitas.')
+                        : 'Cada vez que alguien abre una ficha y la ve al menos 5 segundos. Son visitas, no personas. Contamos desde el ' + fmtDay(v.since) + '.' + (v.on === false ? ' El conteo está en pausa.' : '');
+                    b.appendChild(el('span', { 'class': 'd' }, t));
+                }
                 function drawFunnel(d) {
                     main.replaceChildren();
+                    var v = d.visits && Array.isArray(d.visits.formations) ? d.visits : null;
+                    drawVisits(v);
                     funnelBox = main.appendChild(el('div', { 'class': 'oec-mv-funnel' }));
                     d.stages.forEach(function (s) {
-                        if (s.stage === 1 && !CFG.oec) return; // Curioso: llega con el contador de visitas
+                        if (s.stage === 1 && !CFG.oec) return; // Curioso: solo con OEC atendiendo (chat sin email). No son las visitas
                         var tag = CFG.oec ? 'div' : 'button';
                         var c = funnelBox.appendChild(el(tag, { 'class': 'oec-mv-card' + (s.stage === 5 ? ' oec-mv-card--final' : '') + (view.stage === s.stage ? ' is-on' : ''), type: CFG.oec ? null : 'button' }));
                         c.appendChild(el('span', { 'class': 'l' }, STAGES[s.stage]));
@@ -827,20 +846,30 @@ if (!class_exists('OEC_Mi_Viaje')) {
                     mb.appendChild(document.createTextNode(plural(a.nuevos || 0, 'persona nueva', 'personas nuevas') + ', ' + plural(a.alumnos || 0, 'inscripta', 'inscriptas') + ' (' + pct(a.conversion) + '). '));
                     mb.appendChild(el('strong', null, 'Mes anterior: '));
                     mb.appendChild(document.createTextNode(plural(p.nuevos || 0, 'nueva', 'nuevas') + ', ' + plural(p.alumnos || 0, 'inscripta', 'inscriptas') + ' (' + pct(p.conversion) + ').'));
+                    if (v && v.since) mb.appendChild(el('div', null, 'Visitas este mes: ' + num(v.month.actual) + '. Mes anterior: ' + num(v.month.anterior) + '.'));
                     if (!d.subdomain) mb.appendChild(el('div', { 'class': 'oec-mv-dim' }, 'Todavía no sabemos el subdominio de tu checkout: las inscripciones aparecen después del próximo registro diario del sitio.'));
                     if (!d.total) {
                         main.appendChild(el('div', { 'class': 'oec-mv-box' })).appendChild(el('div', { 'class': 'oec-mv-msg' },
                             CFG.oec ? 'Todavía no hay personas para mostrar.' : 'Todavía no hay personas para mostrar. Aparecen cuando alguien deja sus datos en el formulario de una ficha o empieza la inscripción en tu checkout.'));
-                    } else if (!selForm.value && d.formations && d.formations.length > 1) {
+                    }
+                    // Las formaciones con personas y, después, las que solo tienen visitas.
+                    var byV = {}, rows = (d.formations || []).slice();
+                    if (v) v.formations.forEach(function (x) {
+                        byV[x.fid] = x.n;
+                        if (!rows.some(function (f) { return f.fid === x.fid; })) rows.push({ fid: x.fid, title: x.title || 'Formación que ya no está en tu lista', stages: [0, 0, 0, 0, 0], frio: 0 });
+                    });
+                    if (!selForm.value && (rows.length > 1 || (!d.total && rows.length))) {
                         var fb = main.appendChild(el('div', { 'class': 'oec-mv-box' }));
                         fb.appendChild(el('h2', null, 'Por formación'));
                         var t = fb.appendChild(el('table', { 'class': 'oec-mv-table' }));
                         var hr = t.appendChild(el('thead')).appendChild(el('tr'));
-                        ['Formación'].concat([2, 3, 4, 5].map(function (s) { return STAGES[s]; }), ['Frías']).forEach(function (h, i) { hr.appendChild(el('th', i ? { style: 'text-align:right' } : null, h)); });
+                        ['Formación', 'Visitas'].concat([2, 3, 4, 5].map(function (s) { return STAGES[s]; }), ['Frías']).forEach(function (h, i) { hr.appendChild(el('th', i ? { style: 'text-align:right' } : null, h)); });
                         var tb = t.appendChild(el('tbody'));
-                        d.formations.forEach(function (f) {
+                        rows.forEach(function (f) {
                             var tr = tb.appendChild(el('tr', { 'class': 'is-click', title: 'Ver solo esta formación' }));
                             tr.appendChild(el('td', null, f.title));
+                            var nv = v && v.since ? byV[f.fid] || 0 : null;
+                            tr.appendChild(el('td', { 'class': 'num' + (nv ? '' : ' oec-mv-dim') }, num(nv)));
                             [1, 2, 3, 4].forEach(function (i) { tr.appendChild(el('td', { 'class': 'num' + (f.stages[i] ? '' : ' oec-mv-dim') }, String(f.stages[i]))); });
                             tr.appendChild(el('td', { 'class': 'num' + (f.frio ? '' : ' oec-mv-dim') }, String(f.frio)));
                             tr.addEventListener('click', function () { if (Array.prototype.some.call(selForm.options, function (o) { return o.value === f.fid; })) { selForm.value = f.fid; loadFunnel(); } });

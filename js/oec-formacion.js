@@ -211,6 +211,39 @@ const OEC_API = {
 // endpoint — el carrusel no se mueve un solo píxel hasta que esta función
 // resuelve que no hay sesiones próximas. Una vez que el carrusel arrancó a
 // moverse (porque acá dijimos que sí), no lo volvemos a frenar.
+// Contador de visitas (v1.5.47, includes/class-oec-visits.php): avisa una vez por carga, cuando la ficha sumó 5 segundos
+// a la vista. Sin cookies ni identificadores. No espera la respuesta, no reintenta y nunca frena la ficha.
+// "no-cors" + "strict-origin" a propósito: con "cors" queda un error en la consola, y con "no-referrer" un navegador
+// puede mandar Origin: null y la visita se pierde.
+function initVisit(){
+    const v=window.OEC_VISIT;
+    if(!v || !v.url || !v.body || v.body.f!==OEC_TRAINING_DATA.id || v.used) return;
+    if(window.OEC_EMBED || navigator.webdriver || navigator.globalPrivacyControl===true) return;
+    if(document.body.classList.contains('logged-in') || document.getElementById('wpadminbar')) return;
+    v.used=true;
+    const NEED=5000;
+    let seen=0, from=0, timer=0, done=false;
+    const stop=()=>{ if(!timer) return; clearTimeout(timer); timer=0; seen+=performance.now()-from; };
+    const send=()=>{
+        done=true;
+        document.removeEventListener('visibilitychange',check);
+        document.removeEventListener('prerenderingchange',check);
+        try{
+            fetch(v.url,{method:'POST',mode:'no-cors',keepalive:true,credentials:'omit',referrerPolicy:'strict-origin',headers:{'Content-Type':'text/plain'},body:JSON.stringify(v.body)}).catch(()=>{});
+        }catch(e){}
+    };
+    function check(){
+        if(done) return;
+        if(document.visibilityState!=='visible' || document.prerendering){ stop(); return; }
+        if(timer) return;
+        from=performance.now();
+        timer=setTimeout(send,Math.max(0,NEED-seen));
+    }
+    document.addEventListener('visibilitychange',check);
+    document.addEventListener('prerenderingchange',check);
+    check();
+}
+
 async function initLiveSessionsMarquee(editionUid){
     window.OEC_STOP_REVIEWS_AUTOSCROLL = true;
 
@@ -1022,6 +1055,8 @@ jQuery(document).ready(function($){
     // inscripción está abierta (alumnos ya inscriptos también ven esta página)
     // La API espera el UID de la EDICIÓN (no del training) — por eso edition_uid, no id
     oecSafe('initLiveSessionsMarquee', () => { const p = initLiveSessionsMarquee(OEC_TRAINING_DATA.edition_uid); if (p && p.catch) p.catch(err => console.error('[OEC] initLiveSessionsMarquee', err)); });
+
+    oecSafe('initVisit', initVisit);
 
     if(!OEC_CONFIG.openEnrollment) oecSafe('setFormCountry', setFormCountry);
 
