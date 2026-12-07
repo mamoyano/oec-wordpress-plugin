@@ -3599,3 +3599,12 @@ oec-wp-theme ya saca migrate del sitio público (`inc/performance.php`, `oec_deq
   migrate, se le agrega la dependencia de `jquery-core` y va al pie: siempre después de jQuery.
 - Probado en oec-test simulando la ficha (sin página "formacion" ni cambios en la base), con twentytwentyfive y con
   oec-wp-theme, y con scripts de otros plugins que piden jQuery o migrate en el `<head>` o al pie.
+
+## v1.5.49 — "Tu consulta" también cuando atiende el socio (2026-12-07)
+
+En academiadecienciasdelejercicio.online (NO, con "Email de contacto") el formulario de la ficha pedía solo nombre,
+apellido y email. `extra.consulta_ia` mostraba el campo solo si respondía Lead Journey (interruptor con token, o el chat
+del socio en SÍ). Ahora también vale cuando el formulario va al email del socio (`oec_contact_channels()` con
+`form = 'partner'` y email, incrustada incluida). El resto ya estaba: `OEC_Ajax` manda la consulta en el email
+("Consulta: …") y `OEC_Mi_Viaje::lead()` la guarda en Lead Journey (`partner_leads.question`). Las plantillas viejas
+reciben el mismo campo por el reemplazo de < 1.5.21. Probado aparte con PHP (7 casos); el sitio local estaba apagado.
