@@ -3608,3 +3608,17 @@ del socio en SÍ). Ahora también vale cuando el formulario va al email del soci
 `form = 'partner'` y email, incrustada incluida). El resto ya estaba: `OEC_Ajax` manda la consulta en el email
 ("Consulta: …") y `OEC_Mi_Viaje::lead()` la guarda en Lead Journey (`partner_leads.question`). Las plantillas viejas
 reciben el mismo campo por el reemplazo de < 1.5.21. Probado aparte con PHP (7 casos); el sitio local estaba apagado.
+
+## v1.5.50 — Email de la consulta al socio, en HTML (2026-12-07)
+
+El email que recibe el socio en NO (formulario a su "Email de contacto") era texto plano con el ID de la formación.
+Ahora `includes/oec-consulta-email.php` (funciones puras, sin opciones de WordPress, para poder verlo fuera de WP) arma:
+- Asunto "Nueva consulta de {nombre}: {formación}" (la formación se corta a 70 caracteres).
+- HTML con tablas y estilos en línea: logo del sitio (`OEC_Brochure::brand()`, solo si el encabezado es claro) y
+  `oec_brand_color` (si es muy claro, un oscuro de respaldo); la formación con foto (`img_url`, 1080) y enlace a la
+  ficha; la consulta destacada; email, teléfono (E.164 → WhatsApp) y país con nombre (intl); botones "Responder a
+  {nombre}" y "Escribirle por WhatsApp"; enlace a Lead Journey si el sitio tiene token.
+- Versión en texto como `AltBody` (`phpmailer_init`, solo durante este envío). Reply-To con nombre, sin caracteres que
+  rompan el encabezado.
+Vista previa en `docs/previews/email-consulta-socio*.png` de Lead Journey. Probado con PHP aparte y Chrome a 700 y 500 px;
+falta verlo en Gmail con una consulta real.

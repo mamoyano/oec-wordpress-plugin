@@ -109,7 +109,7 @@ if (!class_exists('OEC_Ajax')) {
                 // v1.5.33: la consulta también queda en "Mi viaje" (Lead Journey), sin esperar la respuesta: el socio
                 // recibe su email igual aunque Lead Journey no responda.
                 if (class_exists('OEC_Mi_Viaje')) OEC_Mi_Viaje::lead($email, $uid, $name, $lastname, $phone, $country, $question, (array) $data, $data && self::enrollment_open($data));
-                $this->enviar_email_propio($channels['email'], $uid, $name, $lastname, $email, $phone, $country, $question);
+                $this->enviar_email_propio($channels['email'], $uid, $name, $lastname, $email, $phone, $country, $question, (array) $data);
             } elseif ($channels['form'] === 'crm' && !$embed && class_exists('OEC_Journey_Chat') && OEC_Journey_Chat::active()
                 && self::consulta_journey_partner($email, $uid, $country, $name, $lastname, $phone, $question)) {
                 // v1.5.27: socio con "Equipo de ventas de OEC" y el chat de Lead Journey activo: la consulta va directo
@@ -152,25 +152,43 @@ if (!class_exists('OEC_Ajax')) {
         /**
          * Envía los datos del formulario por email al equipo de ventas del cliente.
          */
-        private function enviar_email_propio($destino, $uid, $name, $lastname, $email, $phone, $country, $question = '') {
-            $site_name   = get_bloginfo('name');
-            $asunto      = "[{$site_name}] Nueva consulta de formación";
-
-            $cuerpo  = "Se recibió una nueva consulta desde el formulario de contacto.\n\n";
-            $cuerpo .= "Formación (ID): {$uid}\n";
-            $cuerpo .= "Nombre:         {$name} {$lastname}\n";
-            $cuerpo .= "Email:          {$email}\n";
-            $cuerpo .= "Teléfono:       " . ($phone ?: '—') . "\n";
-            $cuerpo .= "País:           " . ($country !== '' && strtoupper($country) !== 'XX' ? $country : '—') . "\n";
-            if ($question !== '') $cuerpo .= "\nConsulta:\n{$question}\n";
-            $cuerpo .= "\n— Enviado desde el plugin OEC WordPress";
+        private function enviar_email_propio($destino, $uid, $name, $lastname, $email, $phone, $country, $question = '', array $data = []) {
+            // v1.5.50: email en HTML con la marca del sitio (includes/oec-consulta-email.php), con versión en texto.
+            require_once __DIR__ . '/oec-consulta-email.php';
+            $country = strtoupper((string) $country);
+            $brand   = class_exists('OEC_Brochure') ? OEC_Brochure::brand($data) : [];
+            $image   = (string) ($data['image'] ?? '');
+            $e164    = class_exists('OEC_Contacts') ? (string) OEC_Contacts::normalize_phone($phone, $country) : '';
+            $v = [
+                'site_name'      => wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES),
+                'site_host'      => preg_replace('/^www\./', '', (string) wp_parse_url(home_url(), PHP_URL_HOST)),
+                'logo'           => ($brand['header'] ?? '') === 'light' ? (string) ($brand['logo'] ?? '') : '',
+                'color'          => (string) (get_option('oec_brand_color', '') ?: ($brand['primary'] ?? '')),
+                'name'           => trim(wp_unslash($name) . ' ' . wp_unslash($lastname)),
+                'email'          => $email,
+                'phone'          => $e164 !== '' ? $e164 : $phone,
+                'country_name'   => self::country_label($country),
+                'question'       => $question,
+                'training_title' => (string) ($data['title'] ?? ''),
+                'training_url'   => class_exists('OEC_Brochure') && $data ? OEC_Brochure::ficha_url($data) : home_url('/'),
+                'training_image' => $image !== '' && class_exists('OEC_Brochure') ? OEC_Brochure::img_url($image, 1080) : '',
+                'panel_url'      => get_option('oec_token', '') !== '' ? admin_url('admin.php?page=oec-mi-viaje') : '',
+            ];
+            if ($v['training_title'] === '') $v['training_title'] = $uid;
+            $asunto = oec_consulta_email_subject($v);
+            $cuerpo = oec_consulta_email_html($v);
+            $texto  = oec_consulta_email_text($v);
 
             $headers = [
-                'Content-Type: text/plain; charset=UTF-8',
-                'Reply-To: ' . $email,  // Responder directamente al interesado
+                'Content-Type: text/html; charset=UTF-8',
+                // Responder directamente al interesado (sin caracteres que rompan el encabezado).
+                'Reply-To: ' . trim(preg_replace('/[\r\n<>",;:\\\\]+/', ' ', $v['name'])) . ' <' . $email . '>',
             ];
+            $alt = function ($phpmailer) use ($texto) { $phpmailer->AltBody = $texto; };
+            add_action('phpmailer_init', $alt);
 
             $enviado = wp_mail($destino, $asunto, $cuerpo, $headers);
+            remove_action('phpmailer_init', $alt);
 
             if ($enviado) {
                 // Mismo texto que enviar_a_api_oec() más abajo — un solo
@@ -179,6 +197,16 @@ if (!class_exists('OEC_Ajax')) {
             } else {
                 wp_send_json_error('Hubo un problema al enviar el mensaje. Por favor intenta de nuevo.');
             }
+        }
+
+        /** "Argentina" para AR (extensión intl); el código si no se conoce; '' sin país. */
+        private static function country_label($code) {
+            if ($code === '' || $code === 'XX') return '';
+            if (class_exists('Locale')) {
+                $n = (string) \Locale::getDisplayRegion('-' . $code, 'es');
+                if ($n !== '' && strcasecmp($n, $code) !== 0) return $n;
+            }
+            return $code;
         }
 
         /**
