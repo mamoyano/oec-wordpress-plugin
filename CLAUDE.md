@@ -3678,3 +3678,11 @@ atributos van en `ASK_ROT_ATTRS`; las plantillas ya pegadas los reciben en `upgr
   `input.dataset.auto = '1'` y no cuenta como "edited" en `oec_contact`.
 - Solo el globo; el bloque "Por chat, al instante" de Contacto no rota.
 - Con la inscripción cerrada no rota: queda siempre "¿Cuándo abre la próxima edición?" (decisión de Mario).
+
+## v1.5.54 — con la burbuja cerrada, vuelve "¿Alguna pregunta?" (2026-12-08)
+
+La X del globo guarda `sessionStorage.oec_ask_closed`: la burbuja no vuelve mientras dure esa pestaña (al cerrarla o
+abrir el sitio en otra, sí). En ese período, `initAsk()` agrega al ícono flotante el globito de antes
+(`<span class="oec-float-chat-tip">¿Alguna pregunta?</span>`, la misma animación: aparece a los 1,5 s, se va a los ~9 s y
+se ve de nuevo con el mouse encima). Solo en las cargas siguientes, no en el momento de cerrar. Lo crea el JS: la
+plantilla no cambia.

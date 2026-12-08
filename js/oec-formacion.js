@@ -1030,7 +1030,15 @@ jQuery(document).ready(function($){
         },true);
         if(card && floatBtn){
             let closed=false; try{ closed=sessionStorage.getItem('oec_ask_closed')==='1'; }catch(_){}
-            if(closed){ card.hidden=false; hideCard(false); }
+            if(closed){
+                card.hidden=false; hideCard(false);
+                // 1.5.54: con la burbuja cerrada (dura lo que la pestaña), vuelve el globito de antes junto al ícono:
+                // aparece un rato y se va (la animación de .oec-float-chat-tip); con el mouse encima se ve de nuevo.
+                if(!floatBtn.querySelector('.oec-float-chat-tip')){
+                    const tip=document.createElement('span'); tip.className='oec-float-chat-tip'; tip.setAttribute('aria-hidden','true');
+                    tip.textContent='¿Alguna pregunta?'; floatBtn.appendChild(tip);
+                }
+            }
             else { setTimeout(()=>{ card.hidden=false; requestAnimationFrame(()=>card.classList.add('is-in')); },1200); rotateAsk(card); }
         }
     }
