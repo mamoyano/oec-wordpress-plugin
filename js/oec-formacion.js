@@ -18,6 +18,8 @@ if (typeof OEC_TRAINING_DATA === 'undefined' || typeof OEC_CONFIG === 'undefined
 }
 // Un error en un bloque no tiene que cortar los demás (antes, una excepción en cualquier
 // inicialización dejaba sin correr todas las siguientes: precios, región, afiliados…).
+// 1.5.51: medición de las consultas (chat o email) para Tag Manager: evento "oec_contact".
+function oecContactEvent(o) { try { (window.dataLayer = window.dataLayer || []).push(Object.assign({ event: 'oec_contact' }, o)); } catch (_) {} }
 function oecSafe(label, fn) { try { fn(); } catch (err) { if (window.console) console.error('[OEC] ' + label, err); } }
 
 // ─── CONTADOR ANIMADO (compartido: tips del hero + números de los
@@ -932,7 +934,8 @@ jQuery(document).ready(function($){
     // el origen exacto, pero da igual: moverlo a <body> lo deja
     // inmune a cualquier transform que aparezca en el árbol, venga de
     // donde venga).
-    $('#oec-float-wa, #oec-float-chat').appendTo(document.body);
+    $('#oec-float-wa, #oec-float-chat, #oec-float-ask').appendTo(document.body);
+    oecSafe('initAsk', initAsk);
 
     // Bios de docentes: convierte listas de enlaces sociales en botones — no depende
     // de ningún fetch, corre apenas el DOM está listo
@@ -968,6 +971,78 @@ jQuery(document).ready(function($){
         f.focus();
     });
 
+    // 1.5.51: invitar a preguntar. Campo con la primera pregunta ya escrita (editable) en el bloque "Por chat" de
+    // Contacto y en un globo junto al ícono flotante. Enter, el botón o el ícono la mandan: el chat del tema (o el de
+    // Lead Journey en los socios) escucha el clic en .oec-chat-ia-trigger y lee data-msg; data-typed="1" le dice que
+    // es la pregunta de la persona (la responde, aunque ya hubiera una conversación). También: el formulario por email
+    // se completa con el nombre y el email guardados, y "¿O necesitas más información?" de la caja abre el chat.
+    function initAsk(){
+        const ls=k=>{ try{ return localStorage.getItem(k)||''; }catch(_){ return ''; } };
+        document.querySelectorAll('.oecMoreInfoForm').forEach(f=>{
+            const name=ls('userName'), email=ls('userEmail');
+            const full=f.querySelector('[name="fullname"]'), first=f.querySelector('[name="name"]'), last=f.querySelector('[name="lastname"]'), em=f.querySelector('[name="email"]');
+            if(name && full && !full.value) full.value=name;
+            if(name && first && !first.value){ const p=name.split(' '); first.value=p[0]; if(last && !last.value) last.value=p.slice(1).join(' '); }
+            if(email && em && !em.value) em.value=email;
+        });
+        const floatBtn=document.getElementById('oec-float-chat'), card=document.getElementById('oec-float-ask');
+        const hideCard=(closed)=>{
+            if(!card || card.hidden) return;
+            card.hidden=true;
+            // Sin el globo, el ícono solo abre el chat (reabre la conversación o saluda).
+            if(floatBtn){ floatBtn.removeAttribute('data-typed'); floatBtn.setAttribute('data-msg','Hola'); floatBtn.setAttribute('aria-label','Chatear con nuestro asistente con IA'); }
+            if(closed){ try{ sessionStorage.setItem('oec_ask_closed','1'); }catch(_){} }
+        };
+        document.querySelectorAll('.oec-ask').forEach(form=>{
+            const input=form.querySelector('.oec-ask-input'); if(!input) return;
+            const isFloat=form===card, def=input.defaultValue.trim();
+            const pillText=form.querySelector('.oec-ask-pill-text');
+            const sync=()=>{
+                const v=(input.value.trim()||def).slice(0,1000);
+                form.querySelectorAll('.oec-chat-ia-trigger:not(.oec-ask-chip)').forEach(t=>t.setAttribute('data-msg',v));
+                if(isFloat && floatBtn && floatBtn.dataset.typed==='1') floatBtn.setAttribute('data-msg',v);
+                if(pillText) pillText.textContent=v;
+            };
+            sync(); // el navegador puede haber restaurado un texto editado
+            input.addEventListener('input',sync);
+            const send=()=>{ sync(); const t=isFloat ? floatBtn : form.querySelector('[data-ask-send]'); if(t) t.click(); };
+            input.addEventListener('keydown',ev=>{ if(ev.key==='Enter' && !ev.shiftKey && !ev.isComposing){ ev.preventDefault(); send(); } });
+            form.addEventListener('submit',ev=>ev.preventDefault());
+            // Al entrar al campo con el texto de fábrica, queda todo seleccionado: si escribe, lo reemplaza.
+            input.addEventListener('focus',()=>{ if(input.value.trim()===def) setTimeout(()=>{ try{ input.select(); }catch(_){} },0); });
+            const edit=form.querySelector('.oec-ask-edit');
+            if(edit) edit.addEventListener('click',()=>{ form.classList.add('is-editing'); input.focus(); });
+            const close=form.querySelector('.oec-ask-close');
+            if(close) close.addEventListener('click',()=>hideCard(true));
+        });
+        // Medición (dataLayer) y, después de mandar desde el globo, el globo se va.
+        document.addEventListener('click',ev=>{
+            const t=ev.target.closest && ev.target.closest('.oec-chat-ia-trigger'); if(!t) return;
+            const form=t.closest('.oec-ask') || (t===floatBtn && card && !card.hidden ? card : null);
+            const input=form && form.querySelector('.oec-ask-input'), typed=t.dataset.typed==='1';
+            oecContactEvent({channel:'chat', source:t.dataset.src || (form && form.dataset.src) || (t===floatBtn ? 'icono' : 'otro'),
+                edited:!!(typed && !t.classList.contains('oec-ask-chip') && input && input.value.trim() && input.value.trim()!==input.defaultValue.trim())});
+            // Después del chat (que lee data-msg en este mismo clic).
+            if(typed && (form===card || t===floatBtn)) setTimeout(()=>hideCard(false),0);
+        },true);
+        if(card && floatBtn){
+            let closed=false; try{ closed=sessionStorage.getItem('oec_ask_closed')==='1'; }catch(_){}
+            if(closed){ card.hidden=false; hideCard(false); }
+            else setTimeout(()=>{ card.hidden=false; requestAnimationFrame(()=>card.classList.add('is-in')); },1200);
+        }
+        // "¿O necesitas más información?" (caja de precios que sigue al scroll): con el chat en la ficha, lo abre con
+        // la misma pregunta en vez de bajar hasta Contacto.
+        if(floatBtn){
+            const ask=(card && card.querySelector('.oec-ask-input') || {}).defaultValue || floatBtn.getAttribute('data-msg');
+            document.querySelectorAll('.oec-sticky-more').forEach(a=>{
+                a.classList.remove('scroll-link'); a.removeAttribute('where');
+                a.setAttribute('href','#chat'); a.setAttribute('role','button');
+                a.classList.add('oec-chat-ia-trigger'); a.setAttribute('data-typed','1'); a.setAttribute('data-src','caja'); a.setAttribute('data-msg',ask);
+                a.innerHTML='<i class="bi bi-chat-dots" aria-hidden="true"></i> ¿Dudas? Pregúntale al asistente';
+            });
+        }
+    }
+
     // Formulario de contacto
     $doc.on('submit','.oecMoreInfoForm',function(e){
         e.preventDefault();
@@ -980,8 +1055,20 @@ jQuery(document).ready(function($){
             $r.text('Enviando...');
             // UTM de la campaña con que llegó (js/oec-campaign.js): la API de OEC las guarda con la consulta.
             const camp=window.oecCampaign?window.oecCampaign.get():{};
-            $.post(oecAjaxUrl(),{action:'oec_more_info',nonce:OEC_AJAX_NONCE,embed:window.OEC_EMBED?1:0,uid:$c.data('uid'),country:$c.attr('data-country'),locale:$c.data('locale'),name:$f.find('[name="name"]').val(),lastname:$f.find('[name="lastname"]').val(),phone:$f.find('[name="phone"]').val(),email:$f.find('[name="email"]').val(),question:($f.find('[name="question"]').val()||'').slice(0,2000),utm_source:camp.utm_source||'',utm_medium:camp.utm_medium||'',utm_campaign:camp.utm_campaign||'',utm_term:camp.utm_term||'',utm_content:camp.utm_content||''})
-            .done(res=>{ $r.html(res.success?`<div class="oec-success"><i class="bi bi-check-square"></i> ${res.data}</div>`:`<div class="oec-error"><i class="bi bi-x-square"></i> ${res.data}</div>`); if(!res.success)retry(); })
+            // 1.5.51: un solo campo "Nombre y apellido" (fullname); el servidor lo corta. Las plantillas viejas
+            // que no pasaron por upgrade_template() siguen con name + lastname.
+            const fullname=($f.find('[name="fullname"]').val()||'').trim(), email=($f.find('[name="email"]').val()||'').trim();
+            const question=($f.find('[name="question"]').val()||'').slice(0,2000), qEl=$f.find('[name="question"]')[0];
+            $.post(oecAjaxUrl(),{action:'oec_more_info',nonce:OEC_AJAX_NONCE,embed:window.OEC_EMBED?1:0,uid:$c.data('uid'),country:$c.attr('data-country'),locale:$c.data('locale'),fullname:fullname,name:$f.find('[name="name"]').val()||'',lastname:$f.find('[name="lastname"]').val()||'',phone:$f.find('[name="phone"]').val(),email:email,question:question,utm_source:camp.utm_source||'',utm_medium:camp.utm_medium||'',utm_campaign:camp.utm_campaign||'',utm_term:camp.utm_term||'',utm_content:camp.utm_content||''})
+            .done(res=>{
+                $r.html(res.success?`<div class="oec-success"><i class="bi bi-check-square"></i> ${res.data}</div>`:`<div class="oec-error"><i class="bi bi-x-square"></i> ${res.data}</div>`);
+                if(!res.success){ retry(); return; }
+                // Queda identificada en el sitio: el chat la trata por su nombre y ve sus créditos ("userEmail",
+                // las mismas claves que el recuadro de créditos y el chat del tema / de Lead Journey).
+                const nm=fullname || [$f.find('[name="name"]').val(),$f.find('[name="lastname"]').val()].filter(Boolean).join(' ');
+                try{ if(nm) localStorage.setItem('userName',nm.slice(0,80)); if(email && localStorage.getItem('userEmail')!==email){ localStorage.setItem('userEmail',email); sessionStorage.removeItem('userCredits'); } }catch(_){}
+                oecContactEvent({channel:'email',source:'contacto',edited:!!(qEl && question.trim() && question.trim()!==qEl.defaultValue.trim())});
+            })
             .fail(()=>{ $r.html('<div class="oec-error"><i class="bi bi-x-square"></i> Error de conexión.</div>'); retry(); });
         });
     });

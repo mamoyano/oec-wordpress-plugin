@@ -86,8 +86,16 @@ if (!class_exists('OEC_Ajax')) {
             $country  = sanitize_text_field($_POST['country']  ?? 'AR');
             $question = mb_substr(sanitize_textarea_field(wp_unslash($_POST['question'] ?? '')), 0, 2000);
             $locale   = sanitize_text_field($_POST['locale']   ?? 'es');
+            // 1.5.51: la ficha pide un solo campo, "Nombre y apellido". Se corta en el primer espacio; con una sola
+            // palabra, el apellido queda vacío (la CRM recibe "-"). Las páginas en caché siguen mandando los dos.
+            $fullname = trim(preg_replace('/\s+/u', ' ', sanitize_text_field($_POST['fullname'] ?? '')));
+            if ($fullname !== '' && $name === '') {
+                $parts    = explode(' ', $fullname, 2);
+                $name     = $parts[0];
+                $lastname = $parts[1] ?? '';
+            }
 
-            if (!$uid || !$name || !$lastname || !is_email($email)) {
+            if (!$uid || !$name || !is_email($email)) {
                 wp_send_json_error('Datos incompletos.');
             }
 
@@ -216,7 +224,7 @@ if (!class_exists('OEC_Ajax')) {
             $payload = [
                 'uid'          => $uid,
                 'name'         => $name,
-                'lastname'     => $lastname,
+                'lastname'     => $lastname !== '' ? $lastname : '-',
                 'email'        => $email,
                 'country'      => $country,
                 'locale'       => $locale,

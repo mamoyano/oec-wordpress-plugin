@@ -154,6 +154,8 @@
 {% set org_contact_name = data.organization.data.name|default('') ?: 'el organizador' %}
 {% set wa_number = extra.contact.whatsapp %}
 {% set wa_link   = "https://api.whatsapp.com/send?phone=" ~ wa_number ~ "&amp;text=" ~ chat_message|url_encode %}
+{# v1.5.19: con el WhatsApp de OEC, el botón va a la Bandeja de Lead Journey (oec_journey_wa_link()). #}
+{% if extra.contact.wa_link|default('') %}{% set wa_link = extra.contact.wa_link %}{% endif %}
 
 {# ══════════════════════════════════════════════════════════════
    CANAL DE CONTACTO — lo decide el plugin (oec_contact_channels(), oec-main.php) y llega en
@@ -1086,18 +1088,18 @@
                     </div>
                 </div>
                 {% if openEnrollment %}
-                    {% if extra.contact.form|default('') == 'partner' %}<p class="oec-contact-sub">Deja tus datos y {{ org_contact_name }} te escribirá por email con más información sobre esta formación.</p>{% else %}<p class="oec-contact-sub">Envíame tus datos, te respondo automáticamente con más información y puedes contestarme con tus dudas o consultas. Te respondo personalmente.</p>{% endif %}
+                    {% if extra.contact.form|default('') == 'partner' %}<p class="oec-contact-sub">Escríbele tu consulta a {{ org_contact_name }} y te responderá por email.</p>{% elseif extra.consulta_ia|default(false) %}<p class="oec-contact-sub">Escríbenos tu consulta y te respondemos por email en minutos, con el precio, las cuotas y los descuentos para tu país.</p>{% else %}<p class="oec-contact-sub">Déjanos tus datos y te enviamos por email toda la información de esta formación.</p>{% endif %}
                 {% else %}
                     {% if extra.contact.form|default('') == 'partner' %}<p class="oec-contact-sub">Deja tus datos y {{ org_contact_name }} te avisará por email apenas <strong>{{ data.title }}</strong> vuelva a abrir inscripciones.</p>{% else %}<p class="oec-contact-sub">Deja tus datos y te aviso apenas <strong>{{ data.title }}</strong> vuelva a abrir inscripciones.</p>{% endif %}
                 {% endif %}
                 <div class="oec-contact-form-wrap">
                     <div class="oec-more-info-form" data-uid="{{ data.id }}" data-locale="es" data-country="XX">
                         <form class="oecMoreInfoForm oec-form">
-                            <input type="text" name="name" placeholder="Nombre" required="" autocomplete="given-name">
-                            <input type="text" name="lastname" placeholder="Apellido" required="" autocomplete="family-name">
+                            <input type="text" name="fullname" placeholder="Nombre y apellido" required="" autocomplete="name" maxlength="80">
                             {% if force_contact %}<input type="tel" name="phone" placeholder="Teléfono" required="" autocomplete="tel">{% endif %}
                             <input type="email" name="email" placeholder="Email" required="" autocomplete="email">
-                            <button type="submit">{% if force_contact %}SOLICITAR INFORMACIÓN{% else %}Enviar mis datos{% endif %}</button>
+                            {% if extra.consulta_ia|default(false) %}<textarea name="question" rows="3" maxlength="2000" aria-label="Tu consulta" placeholder="Escribe tu consulta">{% if openEnrollment %}Precio, cuotas, descuentos y fechas, por favor{% else %}¿Cuándo abre la próxima edición?{% endif %}</textarea>{% endif %}
+                            <button type="submit">{% if force_contact %}SOLICITAR INFORMACIÓN{% elseif extra.consulta_ia|default(false) %}Enviar mi consulta{% else %}Quiero más información{% endif %}</button>
                         </form>
                         <div class="oec-form-resp oec-form-response"></div>
                     </div>
@@ -1106,11 +1108,20 @@
             <div class="oec-contact-col-alt">
                 {% if showChatIA %}
                 <div class="oec-contact-block oec-contact-block--chat">
-                    <h3 class="oec-contact-block-title"><i class="bi bi-chat-dots-fill"></i> Con nuestro asistente con IA</h3>
-                    <p class="oec-contact-sub">Te responde al instante sobre esta formación (contenidos, fechas, precios y formas de pago), sin que tengas que dejar tus datos. Está entrenado para reconocer cuándo no sabe una respuesta: en ese caso te deriva con una persona de nuestro equipo.</p>
-                    <a href="#chat" role="button" class="oec-contact-cta oec-contact-cta--chat oec-chat-ia-trigger" data-msg="Hola">
-                        <i class="bi bi-chat-dots-fill"></i> Chatear ahora
-                    </a>
+                    <h3 class="oec-contact-block-title"><i class="bi bi-chat-dots"></i> Por chat, al instante</h3>
+                    <p class="oec-contact-sub">Nuestro asistente con IA te responde ahora mismo, a cualquier hora y sin que tengas que dejar tus datos.</p>
+                    <form class="oec-ask oec-ask--block" data-src="contacto">
+                        <textarea class="oec-ask-input" rows="2" maxlength="1000" aria-label="Tu pregunta para el asistente">{% if openEnrollment %}Precio, cuotas, descuentos y fechas, por favor{% else %}¿Cuándo abre la próxima edición?{% endif %}</textarea>
+                        {% if openEnrollment %}<span class="oec-ask-chips">
+                            <button type="button" class="oec-ask-chip oec-chat-ia-trigger" data-typed="1" data-src="chip" data-msg="¿Cuánto cuesta y en cuántas cuotas puedo pagarla?">Precio y cuotas</button>
+                            <button type="button" class="oec-ask-chip oec-chat-ia-trigger" data-typed="1" data-src="chip" data-msg="¿Qué descuentos hay?">Descuentos</button>
+                            <button type="button" class="oec-ask-chip oec-chat-ia-trigger" data-typed="1" data-src="chip" data-msg="¿Qué certificado voy a recibir?">Certificado</button>
+                            <button type="button" class="oec-ask-chip oec-chat-ia-trigger" data-typed="1" data-src="chip" data-msg="¿Cuándo empieza y cuáles son las fechas?">Fechas</button>
+                        </span>{% endif %}
+                        <button type="submit" class="oec-contact-cta oec-contact-cta--chat oec-chat-ia-trigger" data-typed="1" data-ask-send="1" data-msg="{% if openEnrollment %}Precio, cuotas, descuentos y fechas, por favor{% else %}¿Cuándo abre la próxima edición?{% endif %}">
+                            <i class="bi bi-chat-dots"></i> Preguntar ahora
+                        </button>
+                    </form>
                 </div>
                 {% endif %}
                 {% if showWhatsappBlock %}
@@ -1530,10 +1541,17 @@
 </a>
 {% endif %}
 {% if showFloatChatIA %}
-<a href="#chat" role="button" id="oec-float-chat" class="oec-float-chat oec-chat-ia-trigger{% if not openEnrollment %} oec-float-chat--no-mobile-bar{% endif %}" aria-label="Chatear con nuestro asistente con IA" data-msg="Hola">
-    <span class="oec-float-chat-tip" aria-hidden="true">¿Alguna pregunta?</span>
-    <i class="bi bi-chat-dots-fill"></i>
+<a href="#chat" role="button" id="oec-float-chat" class="oec-float-chat oec-chat-ia-trigger{% if not openEnrollment %} oec-float-chat--no-mobile-bar{% endif %}" aria-label="Preguntar al asistente con IA" data-typed="1" data-msg="{% if openEnrollment %}Precio, cuotas, descuentos y fechas, por favor{% else %}¿Cuándo abre la próxima edición?{% endif %}">
+    <i class="bi bi-chat-dots"></i>
 </a>
+<form id="oec-float-ask" class="oec-ask oec-ask--float oec-float-ask{% if not openEnrollment %} oec-float-ask--no-mobile-bar{% endif %}" data-src="globo" hidden>
+    <button type="button" class="oec-ask-close" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
+    <span class="oec-ask-head"><i class="bi bi-lightning-charge-fill"></i> Respuesta al instante</span>
+    <textarea class="oec-ask-input" rows="2" maxlength="1000" aria-label="Tu pregunta para el asistente">{% if openEnrollment %}Precio, cuotas, descuentos y fechas, por favor{% else %}¿Cuándo abre la próxima edición?{% endif %}</textarea>
+    <button type="button" class="oec-ask-pill oec-chat-ia-trigger" data-typed="1" data-msg="{% if openEnrollment %}Precio, cuotas, descuentos y fechas, por favor{% else %}¿Cuándo abre la próxima edición?{% endif %}"><span class="oec-ask-pill-text">{% if openEnrollment %}Precio, cuotas, descuentos y fechas, por favor{% else %}¿Cuándo abre la próxima edición?{% endif %}</span></button>
+    <button type="button" class="oec-ask-edit" aria-label="Editar la pregunta"><i class="bi bi-pencil-square"></i></button>
+    <span class="oec-ask-hint">Enter para enviar</span>
+</form>
 {% endif %}
 
 {# ══════════════════════════════════════════════════════════════

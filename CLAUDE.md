@@ -3622,3 +3622,37 @@ Ahora `includes/oec-consulta-email.php` (funciones puras, sin opciones de WordPr
   rompan el encabezado.
 Vista previa en `docs/previews/email-consulta-socio*.png` de Lead Journey. Probado con PHP aparte y Chrome a 700 y 500 px;
 falta verlo en Gmail con una consulta real.
+
+## v1.5.51 — invitar a preguntar: chat verde con la pregunta escrita, formulario con un nombre (2026-12-08)
+
+Pedido de Mario: que la gente consulte más y pruebe el chat con IA.
+- **Verde de WhatsApp (`#25d366`) en todos los sitios**, no el color de marca, y `bi-chat-dots` (sin relleno): ícono
+  flotante de la ficha, globo del tema (1.0.243) y globo del chat de Lead Journey en los socios. El botón con texto
+  ("Preguntar ahora") usa `#1da851` para que el blanco se lea.
+  Las líneas de `bi-chat-dots` son finas: se engrosan con `-webkit-text-stroke: 1.2px currentColor` (en el botón y
+  el título, .6px) y, en el SVG de Lead Journey, con `stroke-width=".65"`. Si algún día no alcanza, volver a `-fill`.
+- **Primera pregunta ya escrita y editable** (`OEC_Shortcodes::ASK_TWIG`): "Precio, cuotas, descuentos y fechas, por
+  favor"; con la inscripción cerrada, "¿Cuándo abre la próxima edición?".
+  - Globo junto al ícono (`#oec-float-ask`, se muda a `<body>`; aparece a los 1,2 s). Escritorio: campo de dos líneas,
+    Enter o el ícono lo mandan. Celular: la pregunta como botón (un toque y se manda) + lápiz para editar + cruz.
+    La cruz lo esconde por la sesión (`sessionStorage.oec_ask_closed`). Después de mandar, el globo se va y el ícono
+    solo reabre el chat (`data-msg="Hola"`, sin `data-typed`).
+  - "¿Alguna duda?" → "Por chat, al instante": texto corto, el mismo campo, atajos (Precio y cuotas, Descuentos,
+    Certificado, Fechas; solo con la inscripción abierta) y el botón.
+  - **Contrato con el chat**: `.oec-chat-ia-trigger` con `data-typed="1"` = la pregunta es de la persona. El chat (tema
+    `ai-chat.js` ≥ 1.0.243 y `chat.widget.js` de Lead Journey) la manda aunque ya haya conversación en la página y sin
+    `launch` (la IA responde, no presenta la formación). Con un chat anterior funciona igual, pero con `launch`.
+    `initAsk()` (oec-formacion.js) copia el texto del campo a `data-msg` en cada tecla: el chat lo lee en el clic.
+  - "¿O necesitas más información?" de la caja que sigue al scroll: con el chat en la ficha, lo abre con la misma
+    pregunta ("¿Dudas? Pregúntale al asistente"), por JS (vale para cualquier plantilla).
+- **Formulario por email**: un solo campo `fullname` ("Nombre y apellido"); `oec_more_info_ajax()` lo corta en el primer
+  espacio y el apellido puede quedar vacío (a la CRM va "-"; **no se probó contra la CRM real**). "Tu consulta" trae la
+  misma pregunta. Textos según quién responde (socio / Lead Journey / solo CRM) y botón "Enviar mi consulta" / "Quiero
+  más información". Se sacó "Te respondo personalmente" (contesta la IA).
+- **Precarga**: el formulario se completa con `userEmail` y `userName` (localStorage). Al enviarlo se guardan los dos;
+  el chat manda `credits.name` y la IA la saluda por su nombre (`name_note()` del tema, `nameNote()` de Lead Journey).
+- **Medición**: `dataLayer` evento `oec_contact` con `channel` (chat/email), `source` (globo, icono, contacto, chip,
+  caja) y `edited` (si cambió la pregunta de fábrica).
+- Plantillas ya pegadas: el paso "< 1.5.51" de `upgrade_template()` (cada pieza por separado). La plantilla nueva se
+  generó pasando `page-formacion.txt` por esa función (la `.txt` estaba más al día que la `-testing.html`: tenía los
+  cambios de 1.5.19 y 1.5.21; ahora las dos son iguales).

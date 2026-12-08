@@ -1207,20 +1207,60 @@ if (!class_exists('OEC_Shortcodes')) {
          * que cada sitio quede bien con solo actualizar el plugin, sin volver a pegarla. Cada
          * reemplazo apunta a un texto EXACTO de la plantilla vieja: en la actual no matchea nada.
          */
-        /** Bloque "chat con IA" de la sección Contacto (igual al de data/page-formacion.txt). */
+        /**
+         * Primera pregunta para el chat con IA y el formulario (1.5.51): la persona la puede editar. Con la
+         * inscripción cerrada, la pregunta útil es otra.
+         */
+        const ASK_TWIG = '{% if openEnrollment %}Precio, cuotas, descuentos y fechas, por favor{% else %}¿Cuándo abre la próxima edición?{% endif %}';
+
+        /**
+         * Bloque "chat con IA" de la sección Contacto (igual al de data/page-formacion.txt). Sin <div> adentro:
+         * upgrade_template() lo encuentra con un regex que corta en el primer </div>.
+         */
         const CHAT_IA_BLOCK = '<div class="oec-contact-block oec-contact-block--chat">
-                    <h3 class="oec-contact-block-title"><i class="bi bi-chat-dots-fill"></i> Con nuestro asistente con IA</h3>
-                    <p class="oec-contact-sub">Te responde al instante sobre esta formación (contenidos, fechas, precios y formas de pago), sin que tengas que dejar tus datos. Está entrenado para reconocer cuándo no sabe una respuesta: en ese caso te deriva con una persona de nuestro equipo.</p>
-                    <a href="#chat" role="button" class="oec-contact-cta oec-contact-cta--chat oec-chat-ia-trigger" data-msg="Hola">
-                        <i class="bi bi-chat-dots-fill"></i> Chatear ahora
-                    </a>
+                    <h3 class="oec-contact-block-title"><i class="bi bi-chat-dots"></i> Por chat, al instante</h3>
+                    <p class="oec-contact-sub">Nuestro asistente con IA te responde ahora mismo, a cualquier hora y sin que tengas que dejar tus datos.</p>
+                    <form class="oec-ask oec-ask--block" data-src="contacto">
+                        <textarea class="oec-ask-input" rows="2" maxlength="1000" aria-label="Tu pregunta para el asistente">' . self::ASK_TWIG . '</textarea>
+                        {% if openEnrollment %}<span class="oec-ask-chips">
+                            <button type="button" class="oec-ask-chip oec-chat-ia-trigger" data-typed="1" data-src="chip" data-msg="¿Cuánto cuesta y en cuántas cuotas puedo pagarla?">Precio y cuotas</button>
+                            <button type="button" class="oec-ask-chip oec-chat-ia-trigger" data-typed="1" data-src="chip" data-msg="¿Qué descuentos hay?">Descuentos</button>
+                            <button type="button" class="oec-ask-chip oec-chat-ia-trigger" data-typed="1" data-src="chip" data-msg="¿Qué certificado voy a recibir?">Certificado</button>
+                            <button type="button" class="oec-ask-chip oec-chat-ia-trigger" data-typed="1" data-src="chip" data-msg="¿Cuándo empieza y cuáles son las fechas?">Fechas</button>
+                        </span>{% endif %}
+                        <button type="submit" class="oec-contact-cta oec-contact-cta--chat oec-chat-ia-trigger" data-typed="1" data-ask-send="1" data-msg="' . self::ASK_TWIG . '">
+                            <i class="bi bi-chat-dots"></i> Preguntar ahora
+                        </button>
+                    </form>
                 </div>';
 
-        /** Ícono flotante del chat con IA (igual al de data/page-formacion.txt). */
-        const CHAT_IA_FLOAT = '<a href="#chat" role="button" id="oec-float-chat" class="oec-float-chat oec-chat-ia-trigger{% if not openEnrollment %} oec-float-chat--no-mobile-bar{% endif %}" aria-label="Chatear con nuestro asistente con IA" data-msg="Hola">
-    <span class="oec-float-chat-tip" aria-hidden="true">¿Alguna pregunta?</span>
-    <i class="bi bi-chat-dots-fill"></i>
-</a>';
+        /**
+         * Ícono flotante del chat con IA (igual al de data/page-formacion.txt): el botón redondo manda la pregunta
+         * del globo (#oec-float-ask), que la persona puede editar. Lo abre el tema / el chat de Lead Journey.
+         */
+        const CHAT_IA_FLOAT = '<a href="#chat" role="button" id="oec-float-chat" class="oec-float-chat oec-chat-ia-trigger{% if not openEnrollment %} oec-float-chat--no-mobile-bar{% endif %}" aria-label="Preguntar al asistente con IA" data-typed="1" data-msg="' . self::ASK_TWIG . '">
+    <i class="bi bi-chat-dots"></i>
+</a>
+<form id="oec-float-ask" class="oec-ask oec-ask--float oec-float-ask{% if not openEnrollment %} oec-float-ask--no-mobile-bar{% endif %}" data-src="globo" hidden>
+    <button type="button" class="oec-ask-close" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
+    <span class="oec-ask-head"><i class="bi bi-lightning-charge-fill"></i> Respuesta al instante</span>
+    <textarea class="oec-ask-input" rows="2" maxlength="1000" aria-label="Tu pregunta para el asistente">' . self::ASK_TWIG . '</textarea>
+    <button type="button" class="oec-ask-pill oec-chat-ia-trigger" data-typed="1" data-msg="' . self::ASK_TWIG . '"><span class="oec-ask-pill-text">' . self::ASK_TWIG . '</span></button>
+    <button type="button" class="oec-ask-edit" aria-label="Editar la pregunta"><i class="bi bi-pencil-square"></i></button>
+    <span class="oec-ask-hint">Enter para enviar</span>
+</form>';
+
+        /** Formulario "Por Email" (1.5.51): un solo campo de nombre. */
+        const FULLNAME_INPUT = '<input type="text" name="fullname" placeholder="Nombre y apellido" required="" autocomplete="name" maxlength="80">';
+
+        /** "Tu consulta" con la misma primera pregunta que el chat. */
+        const QUESTION_TEXTAREA = '{% if extra.consulta_ia|default(false) %}<textarea name="question" rows="3" maxlength="2000" aria-label="Tu consulta" placeholder="Escribe tu consulta">' . self::ASK_TWIG . '</textarea>{% endif %}';
+
+        /** Texto de arriba del formulario, con la inscripción abierta. */
+        const FORM_SUB_OPEN = '{% if extra.contact.form|default(\'\') == \'partner\' %}<p class="oec-contact-sub">Escríbele tu consulta a {{ org_contact_name }} y te responderá por email.</p>{% elseif extra.consulta_ia|default(false) %}<p class="oec-contact-sub">Escríbenos tu consulta y te respondemos por email en minutos, con el precio, las cuotas y los descuentos para tu país.</p>{% else %}<p class="oec-contact-sub">Déjanos tus datos y te enviamos por email toda la información de esta formación.</p>{% endif %}';
+
+        /** Botón del formulario. */
+        const FORM_BUTTON = '{% if force_contact %}SOLICITAR INFORMACIÓN{% elseif extra.consulta_ia|default(false) %}Enviar mi consulta{% else %}Quiero más información{% endif %}';
 
         // < 1.5.9: hasta cuándo hay acceso al campus (access_info()), en el acordeón de horarios, su FAQ y el
         // bullet "Acceso extendido".
@@ -1397,6 +1437,23 @@ if (!class_exists('OEC_Shortcodes')) {
                 $content = preg_replace('/(Todo el material está grabado\..*?<\/p>\s*\{%\s*endif\s*%\})/s', '$1' . "\n" . self::ACCESS_NOTE, $content, 1);
                 $content = preg_replace('/\{%\s*set\s+faq_answer\s*=\s*\(faq_method\s*~\s*faq_schedule\)\|trim\s*%\}/', "{% set faq_answer = (faq_method ~ faq_schedule ~ (extra.access.text|default('') ? ' ' ~ extra.access.text : ''))|trim %}", $content, 1);
                 $content = preg_replace('/(\{%\s*set\s+access_text\s*=\s*"Luego de finalizada[^%]*%\}\s*\{%\s*endif\s*%\})/', "$1\n{% if extra.access.short|default('') %}{% set access_text = extra.access.short %}{% endif %}", $content, 1);
+            }
+            // < 1.5.51: invitar a preguntar. El chat con IA tiene un campo con la primera pregunta ya escrita
+            // (en el bloque de Contacto y en un globo junto al ícono flotante, verde, bi-chat-dots), y el
+            // formulario pide un solo nombre y trae la misma pregunta. Va al final: se aplica sobre lo que dejaron
+            // los pasos anteriores. Cada pieza se mira por separado (un paso anterior puede haber puesto ya el
+            // bloque nuevo); con la plantilla actual no hace nada.
+            if (strpos($content, 'oec-ask--block') === false) {
+                $content = preg_replace('#<div class="oec-contact-block oec-contact-block--chat">.*?</div>#s', self::CHAT_IA_BLOCK, $content, 1);
+            }
+            if (strpos($content, 'oec-float-ask') === false) {
+                $content = preg_replace('#<a\b[^>]*\bid="oec-float-chat"[^>]*>.*?</a>#s', self::CHAT_IA_FLOAT, $content, 1);
+            }
+            if (strpos($content, 'aria-label="Tu consulta"') === false) {
+                $content = preg_replace('#<input type="text" name="name"[^>]*>\s*<input type="text" name="lastname"[^>]*>#', self::FULLNAME_INPUT, $content, 1);
+                $content = preg_replace('#(?:\{%\s*if\s+extra\.consulta_ia\|default\(false\)\s*%\}\s*)?<textarea name="question"[^>]*>[^<]*</textarea>(?:\s*\{%\s*endif\s*%\})?#', self::QUESTION_TEXTAREA, $content, 1);
+                $content = preg_replace('#\{%\s*if\s+extra\.contact\.form\|default\(\'\'\)\s*==\s*\'partner\'\s*%\}<p class="oec-contact-sub">Deja tus datos y \{\{ org_contact_name \}\} te escribirá por email[^<]*</p>\{%\s*else\s*%\}<p class="oec-contact-sub">Envíame tus datos[^<]*</p>\{%\s*endif\s*%\}#u', self::FORM_SUB_OPEN, $content, 1);
+                $content = str_replace('{% if force_contact %}SOLICITAR INFORMACIÓN{% else %}Enviar mis datos{% endif %}', self::FORM_BUTTON, $content);
             }
             return $content;
         }

@@ -16,7 +16,7 @@
    paneles de país/moneda, íconos flotantes). */
 /* Base de los contenedores (lo que antes se heredaba del <body> del tema), incluidos los propios
    contenedores: la barra sticky es un <nav> raíz y un tema que estila "nav" le pegaba directo. */
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) {
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
     font-size: 16px !important; line-height: 1.7 !important; color: #1e2d3d !important;
     font-weight: 400 !important; font-style: normal !important; letter-spacing: normal !important; word-spacing: normal !important;
@@ -24,38 +24,38 @@
     margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
     background-color: transparent !important; text-decoration: none !important; list-style: none !important; float: none !important;
 }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat), :where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) *, :where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) *::before, :where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) *::after { box-sizing: border-box !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask), :where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) *, :where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) *::before, :where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) *::after { box-sizing: border-box !important; }
 /* A) SIEMPRE, en todo el plugin: tipografía que un tema suele meter en etiquetas sueltas y que ni
    el Twig ni el editor de OEC ponen en línea a propósito (una fuente pegada desde Word conviene
    que se unifique con la del plugin). */
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) * {
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) * {
     font-family: inherit !important; line-height: inherit !important; letter-spacing: inherit !important; word-spacing: inherit !important;
     text-transform: inherit !important; text-indent: inherit !important; text-shadow: inherit !important; quotes: none !important;
 }
 /* B) Todo el plugin MENOS el HTML que viene de la API (.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol): con
    !important, así que le gana a cualquier regla normal del tema. Los pocos style="…" del Twig que
    chocan con esto llevan su propio !important en línea (un !important en línea le gana a todo). */
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(*):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) {
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(*):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) {
     font-size: inherit !important; color: inherit !important; font-weight: inherit !important; font-style: inherit !important;
     text-align: inherit !important; float: none !important;
 }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(h1, h2, h3, h4, h5, h6, p, ul, ol, li, dl, dt, dd, blockquote, figure, figcaption, pre, table, caption, th, td,
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(h1, h2, h3, h4, h5, h6, p, ul, ol, li, dl, dt, dd, blockquote, figure, figcaption, pre, table, caption, th, td,
     section, article, aside, nav, header, footer, main, form, fieldset, legend, label, address, img, iframe, video, svg,
     button, input, select, textarea, a, span, strong, b, em, i, small, code):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) {
     margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
     background: transparent !important; text-decoration: none !important; outline: 0 !important; vertical-align: baseline !important;
     list-style: none !important;
 }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(h1, h2, h3, h4, h5, h6, strong, b, th):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { font-weight: 700 !important; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(em, cite, dfn, var):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { font-style: italic !important; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(h1):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { font-size: 2em !important; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(h2):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { font-size: 1.5em !important; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(h3):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { font-size: 1.17em !important; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(small):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { font-size: .85em !important; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(p):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { margin: 0 0 8px !important; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(a):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { color: var(--oec-brand) !important; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(img, svg, video, iframe):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { max-width: 100% !important; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(input, select, textarea) { height: auto !important; background: #fff !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(h1, h2, h3, h4, h5, h6, strong, b, th):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { font-weight: 700 !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(em, cite, dfn, var):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { font-style: italic !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(h1):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { font-size: 2em !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(h2):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { font-size: 1.5em !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(h3):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { font-size: 1.17em !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(small):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { font-size: .85em !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(p):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { margin: 0 0 8px !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(a):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { color: var(--oec-brand) !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(img, svg, video, iframe):where(:not(:is(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) *)) { max-width: 100% !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(input, select, textarea) { height: auto !important; background: #fff !important; }
 /* C) El HTML de la API (descripciones, biografías, temario): SIN !important, para que los style="…"
    que pone el editor de OEC (<p style="font-size:1.5em;font-weight:bold">, imágenes con float…)
    le sigan ganando, pero con especificidad de doble ID (2,1,0) para ganarle a las reglas de tema
@@ -79,18 +79,18 @@
 #oec-bleed-wrapper#oec-bleed-wrapper :where(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) :where(ol > li) { list-style: inherit; }
 #oec-bleed-wrapper#oec-bleed-wrapper :where(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) :where(a) { color: var(--oec-brand); text-decoration: underline; }
 #oec-bleed-wrapper#oec-bleed-wrapper :where(.oec-prose, .oec-subject, .oec-teacher-org, .oec-methodol) :where(img) { max-width: 100%; height: auto; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(code, kbd, pre, samp) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(h1, h2, h3, h4, h5, h6) { line-height: 1.25 !important; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(hr) { height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-top: 1px solid #e5e7eb !important; background: none !important; }
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(button, input, select, textarea, a, [role=button]) { min-height: auto !important; min-width: auto !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(code, kbd, pre, samp) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(h1, h2, h3, h4, h5, h6) { line-height: 1.25 !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(hr) { height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-top: 1px solid #e5e7eb !important; background: none !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(button, input, select, textarea, a, [role=button]) { min-height: auto !important; min-width: auto !important; }
 /* Controles de formulario: interlineado "normal" (el del navegador), como se diseñaron; heredar el
    1.7 del texto los agrandaba 7-8px cada uno. */
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(button, input, select, textarea) { line-height: normal !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(button, input, select, textarea) { line-height: normal !important; }
 /* Pseudo-elementos que los temas cuelgan de etiquetas sueltas (flechitas en "ul li::before",
    comillas en blockquote, adornos en títulos). No se tocan los íconos (.bi, en <i>) ni los propios
    del plugin, que declaran su "content" con !important y con clase (le ganan a esta capa). */
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(li, a, h1, h2, h3, h4, h5, h6, p, blockquote, button, section, nav, label, strong, ul, ol)::before,
-:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat) :where(li, a, h1, h2, h3, h4, h5, h6, p, blockquote, button, section, nav, label, strong, ul, ol)::after { content: none !important; margin: 0 !important; color: inherit !important; }
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(li, a, h1, h2, h3, h4, h5, h6, p, blockquote, button, section, nav, label, strong, ul, ol)::before,
+:where(#oec-bleed-wrapper, #oec-menu-sticky, #oec-mobile-bar, .oec-region-panel, #oec-region-backdrop, .oec-float-wa, .oec-float-chat, .oec-float-ask) :where(li, a, h1, h2, h3, h4, h5, h6, p, blockquote, button, section, nav, label, strong, ul, ol)::after { content: none !important; margin: 0 !important; color: inherit !important; }
 
 .cm_main_color { color: var(--oec-brand) !important; }
 
@@ -627,9 +627,19 @@ body.oec-c-chat-now:has(#oec-bleed-wrapper.oec-c-hours) :is(.oec-contact-block--
 .oec-contact-cta { display: flex; width: 100%; box-sizing: border-box; align-items: center; justify-content: center; gap: 9px; padding: 12px 18px !important; border-radius: 8px !important; font-size: 14.5px !important; font-weight: 700 !important; text-decoration: none !important; cursor: pointer; background: transparent !important; border: 1.5px solid currentColor !important; transition: background .25s ease, color .25s ease, transform .2s ease; }
 .oec-contact-cta i { font-size: 17px !important; }
 .oec-contact-cta:hover { transform: translateY(-1px); }
-.oec-contact-cta--chat { color: var(--oec-brand) !important; }
+/* 1.5.51: el del chat va relleno y en verde de WhatsApp en todos los sitios (no el color de marca): es el
+   llamado principal de la sección. Un verde un poco más oscuro que el del ícono, para que el texto blanco se lea. */
+.oec-contact-cta--chat { color: #fff !important; background: #1da851 !important; border-color: #1da851 !important; }
 .oec-contact-block--chat:hover .oec-contact-cta--chat,
-.oec-contact-cta--chat:hover { background: var(--oec-brand) !important; color: #fff !important; }
+.oec-contact-cta--chat:hover { background: #189446 !important; border-color: #189446 !important; color: #fff !important; }
+.oec-contact-block--chat .oec-contact-block-title i { color: #1da851 !important; }
+/* Campo con la primera pregunta para el chat + atajos (1.5.51). */
+.oec-ask--block { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 0 !important; }
+.oec-ask--block .oec-ask-input { width: 100%; box-sizing: border-box; padding: 11px 14px !important; border: 1.5px solid #e5e7eb !important; border-radius: 8px !important; font-family: inherit !important; font-size: 14px !important; line-height: 1.45 !important; color: #111827 !important; background: #fff !important; resize: vertical; min-height: 64px !important; outline: none !important; transition: border-color .2s; }
+.oec-ask--block .oec-ask-input:focus { border-color: #25d366 !important; }
+.oec-ask-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.oec-ask-chip { padding: 6px 11px !important; border-radius: 999px !important; border: 1px solid #bbf7d0 !important; background: #f0fdf4 !important; color: #166534 !important; font-size: 12.5px !important; font-weight: 600 !important; line-height: 1.2 !important; cursor: pointer; transition: background .2s, border-color .2s; }
+.oec-ask-chip:hover { background: #dcfce7 !important; border-color: #86efac !important; }
 /* Verde un toque más oscuro que el sólido de WhatsApp (#25d366) — en
    outline, sobre fondo claro, el verde original de marca queda pálido
    y cuesta leerlo; este contrasta mejor y sigue leyéndose "WhatsApp". */
@@ -695,11 +705,29 @@ body.oec-c-chat-now:has(#oec-bleed-wrapper.oec-c-hours) :is(.oec-contact-block--
    (bi-chat-dots-fill), igual que .oec-chat-bubble del tema (1.5.17). */
 .oec-float-wa, .oec-float-chat { position: fixed; right: 20px; bottom: 20px; width: 56px; height: 56px; border-radius: 50% !important; color: #fff !important; display: flex; align-items: center; justify-content: center; font-size: 30px !important; box-shadow: 0 4px 14px rgba(0,0,0,.25) !important; z-index: 9500; transition: transform .2s ease; }
 .oec-float-wa { background: #25D366 !important; }
-.oec-float-chat { background: var(--oec-brand) !important; font-size: 30px !important; width: 64px; height: 64px; }
+/* 1.5.51: verde de WhatsApp en todos los sitios (no el color de marca) y globo sin relleno (bi-chat-dots). */
+.oec-float-chat { background: #25d366 !important; font-size: 30px !important; width: 64px; height: 64px; }
 .oec-float-wa:hover, .oec-float-chat:hover { transform: scale(1.08); color: #fff !important; }
+.oec-float-chat:hover { background: #1ebe5a !important; }
 /* Con el chat abierto (pantalla completa, lo marca el tema) no hace falta. */
-body.oec-chat-open .oec-float-chat { display: none !important; }
+body.oec-chat-open :is(.oec-float-chat, .oec-float-ask) { display: none !important; }
+/* Globo con la primera pregunta, junto al ícono (1.5.51). Enter o el ícono la mandan; en celular es un botón (un
+   toque y se manda, sin abrir el teclado) con un lápiz para editarla. Aparece a los 1,2 s (JS, .is-in). */
+.oec-float-ask[hidden] { display: none !important; }
+.oec-float-ask { position: fixed; right: 96px; bottom: 22px; z-index: 9499; width: 320px; max-width: calc(100vw - 120px); box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; padding: 12px 14px !important; background: #fff !important; border: 1px solid #e5e7eb !important; border-radius: 16px 16px 4px 16px !important; box-shadow: 0 8px 28px rgba(15,23,42,.18), 0 1px 3px rgba(15,23,42,.08) !important; opacity: 0; transform: translateY(8px); transition: opacity .35s ease, transform .35s ease; }
+.oec-float-ask.is-in { opacity: 1; transform: none; }
+.oec-ask-head { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 6px; font-size: 12px !important; font-weight: 700 !important; line-height: 1.2 !important; color: #15803d !important; }
+.oec-ask-close { grid-column: 2; grid-row: 1; justify-self: end; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0 !important; border: 0 !important; border-radius: 50% !important; background: transparent !important; color: #9ca3af !important; font-size: 12px !important; line-height: 1 !important; cursor: pointer; }
+.oec-ask-close:hover { background: #f3f4f6 !important; color: #374151 !important; }
+.oec-float-ask .oec-ask-input { grid-column: 1 / -1; width: 100%; box-sizing: border-box; padding: 10px 12px !important; border: 1.5px solid #d1d5db !important; border-radius: 10px !important; font-family: inherit !important; font-size: 14px !important; line-height: 1.3 !important; resize: none; overflow: hidden; color: #111827 !important; background: #fff !important; outline: none !important; }
+.oec-float-ask .oec-ask-input:focus { border-color: #25d366 !important; }
+.oec-ask-hint { grid-column: 1 / -1; font-size: 11.5px !important; line-height: 1.2 !important; color: #6b7280 !important; }
+.oec-ask-pill, .oec-ask-edit { display: none; }
+@media (prefers-reduced-motion: reduce) { .oec-float-ask { transition: none; } }
 .oec-float-chat > i { line-height: 1 !important; }
+/* bi-chat-dots trae líneas finas: un trazo del mismo color las engrosa (1.5.51, a pedido). */
+.oec-float-chat > i { -webkit-text-stroke: 1.2px currentColor !important; }
+.oec-contact-cta--chat i, .oec-contact-block--chat .oec-contact-block-title i, .oec-sticky-more .bi-chat-dots { -webkit-text-stroke: .6px currentColor !important; }
 .oec-float-chat-tip { position: absolute; right: calc(100% + 12px); top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 8px 12px !important; border-radius: 14px 14px 2px 14px !important; background: #fff !important; color: #111827 !important; font-size: 13px !important; font-weight: 600 !important; line-height: 1.2 !important; box-shadow: 0 4px 14px rgba(0,0,0,.18) !important; animation: oec-float-chat-tip 9s ease 1.5s both; pointer-events: none; }
 .oec-float-chat:hover .oec-float-chat-tip { animation: none; opacity: 1; }
 @keyframes oec-float-chat-tip { 0% { opacity: 0; } 6%, 90% { opacity: 1; } 100% { opacity: 0; } }
@@ -708,10 +736,17 @@ body.oec-chat-open .oec-float-chat { display: none !important; }
     .oec-float-wa, .oec-float-chat { bottom: 122px; width: 48px; height: 48px; }
     .oec-float-wa { font-size: 26px !important; }
     .oec-float-chat { font-size: 26px !important; width: 56px; height: 56px; }
+    .oec-float-ask { left: 12px; right: 80px; width: auto; max-width: none; bottom: 122px; min-height: 56px; grid-template-columns: 1fr auto auto; gap: 2px; padding: 6px 6px 6px 14px !important; border-radius: 28px 28px 6px 28px !important; }
+    .oec-ask-head, .oec-ask-hint, .oec-float-ask .oec-ask-input { display: none; }
+    .oec-float-ask .oec-ask-pill { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; grid-column: 1; grid-row: 1; padding: 0 !important; border: 0 !important; background: transparent !important; text-align: left !important; font-size: 13.5px !important; font-weight: 600 !important; line-height: 1.3 !important; color: #111827 !important; cursor: pointer; }
+    .oec-float-ask .oec-ask-edit { display: flex; grid-column: 2; grid-row: 1; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0 !important; border: 0 !important; border-radius: 50% !important; background: transparent !important; color: #15803d !important; font-size: 16px !important; line-height: 1 !important; cursor: pointer; }
+    .oec-float-ask .oec-ask-close { grid-column: 3; }
+    .oec-float-ask.is-editing .oec-ask-input { display: block; grid-column: 1 / 3; grid-row: 1; padding: 8px 10px !important; font-size: 16px !important; }
+    .oec-float-ask.is-editing :is(.oec-ask-pill, .oec-ask-edit) { display: none; }
 }
 /* Sin mobile bar (inscripciones cerradas) no hace falta correrlo hacia
    arriba para no taparla — vuelve a la posición normal de abajo del todo. */
-@media (max-width: 960px) { .oec-float-wa--no-mobile-bar, .oec-float-chat--no-mobile-bar { bottom: 20px; } }
+@media (max-width: 960px) { .oec-float-wa--no-mobile-bar, .oec-float-chat--no-mobile-bar, .oec-float-ask--no-mobile-bar { bottom: 20px; } }
 
 /* ─── BLOQUE STICKY DE INSCRIPCIÓN — vive dentro de la columna
    derecha; se engancha arriba de la pantalla cuando ".oec-rc" ya
