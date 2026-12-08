@@ -1544,7 +1544,7 @@
 <a href="#chat" role="button" id="oec-float-chat" class="oec-float-chat oec-chat-ia-trigger{% if not openEnrollment %} oec-float-chat--no-mobile-bar{% endif %}" aria-label="Preguntar al asistente con IA" data-typed="1" data-msg="{% if openEnrollment %}Precio, cuotas, descuentos y fechas, por favor{% else %}¿Cuándo abre la próxima edición?{% endif %}">
     <i class="bi bi-chat-dots"></i>
 </a>
-<form id="oec-float-ask" class="oec-ask oec-ask--float oec-float-ask{% if not openEnrollment %} oec-float-ask--no-mobile-bar{% endif %}" data-src="globo" hidden>
+<form id="oec-float-ask" data-ask-method="{% if data.methodology|default('')|striptags|replace({'&nbsp;':''})|trim %}1{% endif %}" data-ask-teachers="{% if data.great_lecturers %}{{ data.teachers.data|default([])|length }}{% endif %}" class="oec-ask oec-ask--float oec-float-ask{% if not openEnrollment %} oec-float-ask--no-mobile-bar{% endif %}" data-src="globo" hidden>
     <button type="button" class="oec-ask-close" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
     <span class="oec-ask-head"><i class="bi bi-lightning-charge-fill"></i> Respuesta al instante</span>
     <textarea class="oec-ask-input" rows="2" maxlength="1000" aria-label="Tu pregunta para el asistente">{% if openEnrollment %}Precio, cuotas, descuentos y fechas, por favor{% else %}¿Cuándo abre la próxima edición?{% endif %}</textarea>

@@ -1235,13 +1235,19 @@ if (!class_exists('OEC_Shortcodes')) {
                 </div>';
 
         /**
+         * Datos para las otras preguntas que rotan en el globo (1.5.53): metodología con texto y cuántos docentes,
+         * si son destacados (great_lecturers). Los créditos los decide el JS (cupones de oec_list_coupons).
+         */
+        const ASK_ROT_ATTRS = ' data-ask-method="{% if data.methodology|default(\'\')|striptags|replace({\'&nbsp;\':\'\'})|trim %}1{% endif %}" data-ask-teachers="{% if data.great_lecturers %}{{ data.teachers.data|default([])|length }}{% endif %}"';
+
+        /**
          * Ícono flotante del chat con IA (igual al de data/page-formacion.txt): el botón redondo manda la pregunta
          * del globo (#oec-float-ask), que la persona puede editar. Lo abre el tema / el chat de Lead Journey.
          */
         const CHAT_IA_FLOAT = '<a href="#chat" role="button" id="oec-float-chat" class="oec-float-chat oec-chat-ia-trigger{% if not openEnrollment %} oec-float-chat--no-mobile-bar{% endif %}" aria-label="Preguntar al asistente con IA" data-typed="1" data-msg="' . self::ASK_TWIG . '">
     <i class="bi bi-chat-dots"></i>
 </a>
-<form id="oec-float-ask" class="oec-ask oec-ask--float oec-float-ask{% if not openEnrollment %} oec-float-ask--no-mobile-bar{% endif %}" data-src="globo" hidden>
+<form id="oec-float-ask" class="oec-ask oec-ask--float oec-float-ask{% if not openEnrollment %} oec-float-ask--no-mobile-bar{% endif %}" data-src="globo"' . self::ASK_ROT_ATTRS . ' hidden>
     <button type="button" class="oec-ask-close" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
     <span class="oec-ask-head"><i class="bi bi-lightning-charge-fill"></i> Respuesta al instante</span>
     <textarea class="oec-ask-input" rows="2" maxlength="1000" aria-label="Tu pregunta para el asistente">' . self::ASK_TWIG . '</textarea>
@@ -1460,6 +1466,10 @@ if (!class_exists('OEC_Shortcodes')) {
             }
             // < 1.5.52: el botón del formulario lleva el ícono de email (plantillas pegadas con la de 1.5.51).
             $content = str_replace(self::FORM_BUTTON_1551, '<button type="submit">' . self::FORM_BUTTON . '</button>', $content);
+            // < 1.5.53: las preguntas que rotan en el globo necesitan saber si hay metodología y docentes destacados.
+            if (strpos($content, 'data-ask-method') === false) {
+                $content = str_replace('id="oec-float-ask"', 'id="oec-float-ask"' . self::ASK_ROT_ATTRS, $content);
+            }
             return $content;
         }
 

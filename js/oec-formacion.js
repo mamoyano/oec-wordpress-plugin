@@ -997,6 +997,8 @@ jQuery(document).ready(function($){
             const input=form.querySelector('.oec-ask-input'); if(!input) return;
             const isFloat=form===card, def=input.defaultValue.trim();
             const pillText=form.querySelector('.oec-ask-pill-text');
+            // Mientras el texto lo puso la rotación (o es el de fábrica), no cuenta como "editado".
+            input.dataset.auto='1';
             const sync=()=>{
                 const v=(input.value.trim()||def).slice(0,1000);
                 form.querySelectorAll('.oec-chat-ia-trigger:not(.oec-ask-chip)').forEach(t=>t.setAttribute('data-msg',v));
@@ -1004,14 +1006,15 @@ jQuery(document).ready(function($){
                 if(pillText) pillText.textContent=v;
             };
             sync(); // el navegador puede haber restaurado un texto editado
-            input.addEventListener('input',sync);
+            input.addEventListener('input',()=>{ input.dataset.auto=''; form.dataset.rotStop='1'; sync(); });
             const send=()=>{ sync(); const t=isFloat ? floatBtn : form.querySelector('[data-ask-send]'); if(t) t.click(); };
             input.addEventListener('keydown',ev=>{ if(ev.key==='Enter' && !ev.shiftKey && !ev.isComposing){ ev.preventDefault(); send(); } });
             form.addEventListener('submit',ev=>ev.preventDefault());
             // Al entrar al campo con el texto de fábrica, queda todo seleccionado: si escribe, lo reemplaza.
-            input.addEventListener('focus',()=>{ if(input.value.trim()===def) setTimeout(()=>{ try{ input.select(); }catch(_){} },0); });
+            input.addEventListener('focus',()=>{ if(input.dataset.auto==='1') setTimeout(()=>{ try{ input.select(); }catch(_){} },0); });
             const edit=form.querySelector('.oec-ask-edit');
-            if(edit) edit.addEventListener('click',()=>{ form.classList.add('is-editing'); input.focus(); });
+            if(edit) edit.addEventListener('click',()=>{ form.classList.add('is-editing'); form.dataset.rotStop='1'; input.focus(); });
+            if(isFloat) form._oecSync=sync;
             const close=form.querySelector('.oec-ask-close');
             if(close) close.addEventListener('click',()=>hideCard(true));
         });
@@ -1021,15 +1024,53 @@ jQuery(document).ready(function($){
             const form=t.closest('.oec-ask') || (t===floatBtn && card && !card.hidden ? card : null);
             const input=form && form.querySelector('.oec-ask-input'), typed=t.dataset.typed==='1';
             oecContactEvent({channel:'chat', source:t.dataset.src || (form && form.dataset.src) || (t===floatBtn ? 'icono' : 'otro'),
-                edited:!!(typed && !t.classList.contains('oec-ask-chip') && input && input.value.trim() && input.value.trim()!==input.defaultValue.trim())});
+                edited:!!(typed && !t.classList.contains('oec-ask-chip') && input && input.dataset.auto!=='1' && input.value.trim() && input.value.trim()!==input.defaultValue.trim())});
             // Después del chat (que lee data-msg en este mismo clic).
             if(typed && (form===card || t===floatBtn)) setTimeout(()=>hideCard(false),0);
         },true);
         if(card && floatBtn){
             let closed=false; try{ closed=sessionStorage.getItem('oec_ask_closed')==='1'; }catch(_){}
             if(closed){ card.hidden=false; hideCard(false); }
-            else setTimeout(()=>{ card.hidden=false; requestAnimationFrame(()=>card.classList.add('is-in')); },1200);
+            else { setTimeout(()=>{ card.hidden=false; requestAnimationFrame(()=>card.classList.add('is-in')); },1200); rotateAsk(card); }
         }
+    }
+
+    // 1.5.53: cada tanto, la pregunta del globo se desvanece y aparece otra (solo las que tienen sentido para esta
+    // formación). Se frena para siempre si la persona escribe o toca el lápiz; se pausa con el mouse encima, con el
+    // campo enfocado, con la pestaña oculta o con el chat abierto. Sin pedidos nuevos: todo sale de la página.
+    function rotateAsk(card){
+        const input=card.querySelector('.oec-ask-input'); if(!input) return;
+        // Con la inscripción cerrada queda siempre "¿Cuándo abre la próxima edición?": no rota.
+        if(!(window.OEC_CONFIG && OEC_CONFIG.openEnrollment)) return;
+        const first=input.defaultValue.trim();
+        const nT=parseInt(card.dataset.askTeachers||'0',10);
+        const list=()=>{
+            const l=[first,'¿Me cuentas más sobre esta formación?'];
+            if(window.OEC_COUPONS && OEC_COUPONS.length) l.push('¿Alcanzan mis créditos para los descuentos?');
+            if(card.dataset.askMethod==='1') l.push('¿Cuál es la metodología y horarios?');
+            if(nT>0) l.push(nT===1 ? '¿Me cuentas más sobre el docente?' : '¿Me cuentas más sobre los docentes?');
+            return l;
+        };
+        const reduce=window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let i=0, hover=false;
+        card.addEventListener('mouseenter',()=>{ hover=true; });
+        card.addEventListener('mouseleave',()=>{ hover=false; });
+        const timer=setInterval(()=>{
+            // Frenada (escribió o tocó el lápiz) o el globo ya se cerró / se mandó: no vuelve a rotar.
+            if(card.dataset.rotStop==='1' || (card.hidden && card.classList.contains('is-in'))){ clearInterval(timer); return; }
+            if(hover || document.hidden || !card.classList.contains('is-in') || document.activeElement===input || document.body.classList.contains('oec-chat-open')) return;
+            const l=list(); if(l.length<2) return;
+            i=(i+1)%l.length;
+            const swap=()=>{
+                if(card.dataset.rotStop==='1') return;
+                input.value=l[i]; input.dataset.auto='1';
+                if(card._oecSync) card._oecSync();
+                card.classList.remove('is-rot-out');
+            };
+            if(reduce){ swap(); return; }
+            card.classList.add('is-rot-out');
+            setTimeout(swap,350);
+        },6000);
     }
 
     // Formulario de contacto

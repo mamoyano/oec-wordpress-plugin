@@ -987,3 +987,7 @@ body.oec-embed .oec-share { display: none !important; }
 .oec-breadcrumb li + li::before { content: "›" !important; margin: 0 7px !important; color: rgba(255,255,255,.45) !important; }
 .oec-breadcrumb a { color: rgba(255,255,255,.85) !important; text-decoration: none !important; }
 .oec-breadcrumb a:hover, .oec-breadcrumb a:focus-visible { color: #fff !important; text-decoration: underline !important; }
+/* 1.5.53: la pregunta del globo rota cada tanto (JS, rotateAsk): se desvanece, cambia y vuelve. */
+.oec-float-ask .oec-ask-input, .oec-float-ask .oec-ask-pill-text { transition: opacity .35s ease; }
+.oec-float-ask.is-rot-out .oec-ask-input, .oec-float-ask.is-rot-out .oec-ask-pill-text { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .oec-float-ask .oec-ask-input, .oec-float-ask .oec-ask-pill-text { transition: none; } }

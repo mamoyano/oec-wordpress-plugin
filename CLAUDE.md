@@ -3663,3 +3663,18 @@ Pedido de Mario: que la gente consulte más y pruebe el chat con IA.
   (`FORM_BUTTON`). Las plantillas pegadas con la de 1.5.51 lo reciben por `upgrade_template()` (`FORM_BUTTON_1551`).
 - "¿O necesitas más información?" de la caja de precios: otra vez un `scroll-link` a `#oec-contacto` (se sacó el
   código de `initAsk()` que lo convertía en un botón del chat).
+
+## v1.5.53 — la pregunta del globo rota (2026-12-08)
+
+Pedido de Mario: cada 6 s la pregunta de `#oec-float-ask` se desvanece y aparece otra (`rotateAsk()`, oec-formacion.js;
+fade con `.is-rot-out`). Lista: la de fábrica (`ASK_TWIG`), "¿Me cuentas más sobre esta formación?", "¿Alcanzan mis
+créditos para los descuentos?" (solo con cupones en `window.OEC_COUPONS`, que llena
+`initCreditsBox()`), "¿Cuál es la metodología y horarios?" (`data-ask-method`: `data.methodology` con texto) y "¿Me
+cuentas más sobre el/los docente(s)?" (`data-ask-teachers`: cantidad de docentes si `great_lecturers`). Los dos
+atributos van en `ASK_ROT_ATTRS`; las plantillas ya pegadas los reciben en `upgrade_template()` (paso < 1.5.53).
+- Se frena para siempre si la persona escribe (evento `input`) o toca el lápiz (celular); se pausa con el mouse
+  encima, con el campo enfocado, con la pestaña oculta o con el chat abierto. Sin animación con reduced-motion.
+- `data-msg` sigue al texto visible (el chat recibe la pregunta que se ve). Un texto puesto por la rotación lleva
+  `input.dataset.auto = '1'` y no cuenta como "edited" en `oec_contact`.
+- Solo el globo; el bloque "Por chat, al instante" de Contacto no rota.
+- Con la inscripción cerrada no rota: queda siempre "¿Cuándo abre la próxima edición?" (decisión de Mario).
