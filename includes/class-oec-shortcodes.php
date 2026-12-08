@@ -1260,7 +1260,10 @@ if (!class_exists('OEC_Shortcodes')) {
         const FORM_SUB_OPEN = '{% if extra.contact.form|default(\'\') == \'partner\' %}<p class="oec-contact-sub">Escríbele tu consulta a {{ org_contact_name }} y te responderá por email.</p>{% elseif extra.consulta_ia|default(false) %}<p class="oec-contact-sub">Escríbenos tu consulta y te respondemos por email en minutos, con el precio, las cuotas y los descuentos para tu país.</p>{% else %}<p class="oec-contact-sub">Déjanos tus datos y te enviamos por email toda la información de esta formación.</p>{% endif %}';
 
         /** Botón del formulario. */
-        const FORM_BUTTON = '{% if force_contact %}SOLICITAR INFORMACIÓN{% elseif extra.consulta_ia|default(false) %}Enviar mi consulta{% else %}Quiero más información{% endif %}';
+        const FORM_BUTTON = '<i class="bi bi-envelope-fill" aria-hidden="true"></i> {% if force_contact %}SOLICITAR INFORMACIÓN{% elseif extra.consulta_ia|default(false) %}Enviar mi consulta{% else %}Quiero más información{% endif %}';
+
+        /** Botón del formulario de 1.5.51 (sin el ícono): lo cambia upgrade_template() por FORM_BUTTON. */
+        const FORM_BUTTON_1551 = '<button type="submit">{% if force_contact %}SOLICITAR INFORMACIÓN{% elseif extra.consulta_ia|default(false) %}Enviar mi consulta{% else %}Quiero más información{% endif %}</button>';
 
         // < 1.5.9: hasta cuándo hay acceso al campus (access_info()), en el acordeón de horarios, su FAQ y el
         // bullet "Acceso extendido".
@@ -1455,6 +1458,8 @@ if (!class_exists('OEC_Shortcodes')) {
                 $content = preg_replace('#\{%\s*if\s+extra\.contact\.form\|default\(\'\'\)\s*==\s*\'partner\'\s*%\}<p class="oec-contact-sub">Deja tus datos y \{\{ org_contact_name \}\} te escribirá por email[^<]*</p>\{%\s*else\s*%\}<p class="oec-contact-sub">Envíame tus datos[^<]*</p>\{%\s*endif\s*%\}#u', self::FORM_SUB_OPEN, $content, 1);
                 $content = str_replace('{% if force_contact %}SOLICITAR INFORMACIÓN{% else %}Enviar mis datos{% endif %}', self::FORM_BUTTON, $content);
             }
+            // < 1.5.52: el botón del formulario lleva el ícono de email (plantillas pegadas con la de 1.5.51).
+            $content = str_replace(self::FORM_BUTTON_1551, '<button type="submit">' . self::FORM_BUTTON . '</button>', $content);
             return $content;
         }
 

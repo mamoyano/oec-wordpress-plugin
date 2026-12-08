@@ -975,7 +975,7 @@ jQuery(document).ready(function($){
     // Contacto y en un globo junto al ícono flotante. Enter, el botón o el ícono la mandan: el chat del tema (o el de
     // Lead Journey en los socios) escucha el clic en .oec-chat-ia-trigger y lee data-msg; data-typed="1" le dice que
     // es la pregunta de la persona (la responde, aunque ya hubiera una conversación). También: el formulario por email
-    // se completa con el nombre y el email guardados, y "¿O necesitas más información?" de la caja abre el chat.
+    // se completa con el nombre y el email guardados.
     function initAsk(){
         const ls=k=>{ try{ return localStorage.getItem(k)||''; }catch(_){ return ''; } };
         document.querySelectorAll('.oecMoreInfoForm').forEach(f=>{
@@ -1029,17 +1029,6 @@ jQuery(document).ready(function($){
             let closed=false; try{ closed=sessionStorage.getItem('oec_ask_closed')==='1'; }catch(_){}
             if(closed){ card.hidden=false; hideCard(false); }
             else setTimeout(()=>{ card.hidden=false; requestAnimationFrame(()=>card.classList.add('is-in')); },1200);
-        }
-        // "¿O necesitas más información?" (caja de precios que sigue al scroll): con el chat en la ficha, lo abre con
-        // la misma pregunta en vez de bajar hasta Contacto.
-        if(floatBtn){
-            const ask=(card && card.querySelector('.oec-ask-input') || {}).defaultValue || floatBtn.getAttribute('data-msg');
-            document.querySelectorAll('.oec-sticky-more').forEach(a=>{
-                a.classList.remove('scroll-link'); a.removeAttribute('where');
-                a.setAttribute('href','#chat'); a.setAttribute('role','button');
-                a.classList.add('oec-chat-ia-trigger'); a.setAttribute('data-typed','1'); a.setAttribute('data-src','caja'); a.setAttribute('data-msg',ask);
-                a.innerHTML='<i class="bi bi-chat-dots" aria-hidden="true"></i> ¿Dudas? Pregúntale al asistente';
-            });
         }
     }
 

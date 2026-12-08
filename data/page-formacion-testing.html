@@ -1099,7 +1099,7 @@
                             {% if force_contact %}<input type="tel" name="phone" placeholder="Teléfono" required="" autocomplete="tel">{% endif %}
                             <input type="email" name="email" placeholder="Email" required="" autocomplete="email">
                             {% if extra.consulta_ia|default(false) %}<textarea name="question" rows="3" maxlength="2000" aria-label="Tu consulta" placeholder="Escribe tu consulta">{% if openEnrollment %}Precio, cuotas, descuentos y fechas, por favor{% else %}¿Cuándo abre la próxima edición?{% endif %}</textarea>{% endif %}
-                            <button type="submit">{% if force_contact %}SOLICITAR INFORMACIÓN{% elseif extra.consulta_ia|default(false) %}Enviar mi consulta{% else %}Quiero más información{% endif %}</button>
+                            <button type="submit"><i class="bi bi-envelope-fill" aria-hidden="true"></i> {% if force_contact %}SOLICITAR INFORMACIÓN{% elseif extra.consulta_ia|default(false) %}Enviar mi consulta{% else %}Quiero más información{% endif %}</button>
                         </form>
                         <div class="oec-form-resp oec-form-response"></div>
                     </div>

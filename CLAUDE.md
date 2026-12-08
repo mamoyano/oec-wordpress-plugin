@@ -3643,8 +3643,8 @@ Pedido de Mario: que la gente consulte más y pruebe el chat con IA.
     `ai-chat.js` ≥ 1.0.243 y `chat.widget.js` de Lead Journey) la manda aunque ya haya conversación en la página y sin
     `launch` (la IA responde, no presenta la formación). Con un chat anterior funciona igual, pero con `launch`.
     `initAsk()` (oec-formacion.js) copia el texto del campo a `data-msg` en cada tecla: el chat lo lee en el clic.
-  - "¿O necesitas más información?" de la caja que sigue al scroll: con el chat en la ficha, lo abre con la misma
-    pregunta ("¿Dudas? Pregúntale al asistente"), por JS (vale para cualquier plantilla).
+  - "¿O necesitas más información?" de la caja que sigue al scroll: en la 1.5.51 abría el chat; Mario pidió
+    volverlo atrás en la 1.5.52 (sigue bajando hasta Contacto).
 - **Formulario por email**: un solo campo `fullname` ("Nombre y apellido"); `oec_more_info_ajax()` lo corta en el primer
   espacio y el apellido puede quedar vacío (a la CRM va "-"; **no se probó contra la CRM real**). "Tu consulta" trae la
   misma pregunta. Textos según quién responde (socio / Lead Journey / solo CRM) y botón "Enviar mi consulta" / "Quiero
@@ -3656,3 +3656,10 @@ Pedido de Mario: que la gente consulte más y pruebe el chat con IA.
 - Plantillas ya pegadas: el paso "< 1.5.51" de `upgrade_template()` (cada pieza por separado). La plantilla nueva se
   generó pasando `page-formacion.txt` por esa función (la `.txt` estaba más al día que la `-testing.html`: tenía los
   cambios de 1.5.19 y 1.5.21; ahora las dos son iguales).
+
+## v1.5.52 — botón del formulario con ícono; la caja vuelve a bajar a Contacto (2026-12-08)
+
+- "Enviar mi consulta" / "Quiero más información" / "SOLICITAR INFORMACIÓN": centrado y con `bi-envelope-fill`
+  (`FORM_BUTTON`). Las plantillas pegadas con la de 1.5.51 lo reciben por `upgrade_template()` (`FORM_BUTTON_1551`).
+- "¿O necesitas más información?" de la caja de precios: otra vez un `scroll-link` a `#oec-contacto` (se sacó el
+  código de `initAsk()` que lo convertía en un botón del chat).

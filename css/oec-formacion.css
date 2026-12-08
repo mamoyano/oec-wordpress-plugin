@@ -654,6 +654,9 @@ body.oec-c-chat-now:has(#oec-bleed-wrapper.oec-c-hours) :is(.oec-contact-block--
    de al lado — no competir con "INICIAR INSCRIPCIÓN" de la sidebar. */
 .oec-form button { padding: 13px !important; background: transparent !important; color: var(--oec-brand) !important; border: 1.5px solid var(--oec-brand) !important; border-radius: 8px !important; font-size: 15px !important; font-weight: 700 !important; cursor: pointer; transition: background .25s ease, color .25s ease; }
 .oec-form button:hover { background: var(--oec-brand) !important; color: #fff !important; }
+/* 1.5.52: texto centrado y con el ícono de email, como los botones del chat y de WhatsApp. */
+.oec-form button { display: flex; align-items: center; justify-content: center; gap: 9px; text-align: center !important; }
+.oec-form button i { font-size: 17px !important; line-height: 1 !important; }
 .oec-form-resp { margin-top: 10px !important; }
 .oec-success, .oec-error { display: flex; align-items: flex-start; gap: 10px !important; padding: 14px 16px !important; border-radius: 10px !important; font-size: 14px !important; font-weight: 600 !important; line-height: 1.45 !important; }
 .oec-success i, .oec-error i { font-size: 19px !important; flex-shrink: 0; margin-top: 1px !important; }
