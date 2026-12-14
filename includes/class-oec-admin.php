@@ -222,6 +222,13 @@ if (!class_exists('OEC_Admin')) {
                     // equipo de OEC desde la Bandeja de Lead Journey (va en el registro, class-oec-site-registry.php).
                     update_option('oec_ventas_email', sanitize_email($_POST['oec_ventas_email']));
                 }
+                // v1.5.55: Meta Pixel del socio (class-oec-meta-pixel.php). Si no es válido, queda el que estaba.
+                $pixel_error = false;
+                if (!$is_community_save && isset($_POST['oec_meta_pixel'])) {
+                    $pixel = OEC_Meta_Pixel::clean(wp_unslash($_POST['oec_meta_pixel']));
+                    if ($pixel === null) $pixel_error = true;
+                    else update_option(OEC_Meta_Pixel::OPTION, $pixel);
+                }
                 // Token de journey.oe.center (aviso "Avísame cuando abra"). Vacío = se deja el guardado.
                 $jt = trim((string) wp_unslash($_POST['oec_journey_token'] ?? ''));
                 if (!empty($_POST['oec_journey_token_clear'])) {
@@ -241,6 +248,7 @@ if (!class_exists('OEC_Admin')) {
                 if (class_exists('OEC_Site_Registry')) OEC_Site_Registry::register(true, true);
             
                 echo '<div class="updated" style="margin: 20px 0;"><p>Configuración guardada.</p></div>';
+                if ($pixel_error) echo '<div class="error" style="margin: 20px 0;"><p>El Meta Pixel ID no se guardó: son solo números (entre 10 y 20).</p></div>';
             }
         
             $pages_just_created = false;
@@ -615,6 +623,15 @@ if (!class_exists('OEC_Admin')) {
                                         <td>
                                             <label><input type="checkbox" name="oec_attrib" value="1" <?php checked($attrib_on); ?>> Sí, que las inscripciones vayan a mi checkout</label>
                                             <p class="description" style="margin-top:6px;">Con la atribución, quienes te consultan se inscriben en el checkout de tu subdominio (tu comisión) y les escribimos con tu firma. Cuesta <strong>USD <?php echo esc_html($attrib_fee); ?> por mes</strong>, a mes vencido, descontado de tu liquidación. Sin la atribución, OEC los atiende igual, pero con las fichas y el checkout de la comunidad de OEC que publica la formación.</p>
+                                        </td>
+                                    </tr>
+                                    <?php endif; ?>
+                                    <?php if (!$is_community): ?>
+                                    <tr>
+                                        <th scope="row"><label for="oec_meta_pixel">Meta Pixel ID</label></th>
+                                        <td>
+                                            <input type="text" id="oec_meta_pixel" name="oec_meta_pixel" value="<?php echo esc_attr(get_option(OEC_Meta_Pixel::OPTION, '')); ?>" class="regular-text" inputmode="numeric" autocomplete="off" placeholder="Solo números">
+                                            <p class="description">Mide las visitas que llegan a este sitio desde los anuncios de Meta. Es el mismo Pixel que usa tu checkout: si no lo tienes, pídeselo a OEC. Si ya lo instalaste con otro plugin, deja este campo vacío. Después de guardar, vacía la caché del sitio.</p>
                                         </td>
                                     </tr>
                                     <?php endif; ?>

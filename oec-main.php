@@ -2,7 +2,7 @@
 /*
 Plugin Name: Online Education Center for Wordpress
 Description: Integración avanzada con OEC usando Twig.
-Version: 1.5.54
+Version: 1.5.55
 Author: Online Education Center
 */
 
@@ -369,6 +369,7 @@ require_once plugin_dir_path(__FILE__) . 'includes/class-oec-brochure.php';
 require_once plugin_dir_path(__FILE__) . 'includes/class-oec-site-registry.php';
 require_once plugin_dir_path(__FILE__) . 'includes/class-oec-journey-chat.php';
 require_once plugin_dir_path(__FILE__) . 'includes/class-oec-visits.php';
+require_once plugin_dir_path(__FILE__) . 'includes/class-oec-meta-pixel.php';
 require_once plugin_dir_path(__FILE__) . 'includes/class-oec-mi-viaje.php';
 require_once plugin_dir_path(__FILE__) . 'includes/class-oec-mi-viaje-auto.php';
 

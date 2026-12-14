@@ -3686,3 +3686,16 @@ abrir el sitio en otra, sí). En ese período, `initAsk()` agrega al ícono flot
 (`<span class="oec-float-chat-tip">¿Alguna pregunta?</span>`, la misma animación: aparece a los 1,5 s, se va a los ~9 s y
 se ve de nuevo con el mouse encima). Solo en las cargas siguientes, no en el momento de cerrar. Lo crea el JS: la
 plantilla no cambia.
+
+## v1.5.55 — Meta Pixel en el sitio del socio (2026-12-14)
+
+`includes/class-oec-meta-pixel.php`. Para las campañas de Meta Ads con atribución (el anuncio lleva al sitio del socio).
+- Ajuste "Meta Pixel ID" (opción `oec_meta_pixel`), solo en socios. Es el mismo Pixel que Mario carga por socio en el panel
+  interno de OEC y que usa el checkout (sale como `metaPixel` en el HTML del checkout; la API de formaciones no lo trae).
+  El token de la API de conversiones es solo del checkout: no pedirlo acá.
+- Código base + PageView en todo el sitio. ViewContent y AddToCart ya los mandaba la ficha si existe `window.fbq`.
+- No sale: en las comunidades (lo carga el tema), en local, en vistas previas, en la ficha incrustada ni para quien puede
+  editar entradas. Si ya hay otro Pixel se suma (`trackSingle`); si es el mismo, no se repite. Un Pixel que se carga
+  después (GTM) no se detecta: en ese caso, dejar el campo vacío.
+- Filtro `oec_meta_pixel_id` para apagarlo o condicionarlo al aviso de cookies. Después de guardar hay que vaciar la caché.
+- Probado en local con un ID inventado: PageView, ViewContent y AddToCart salen una vez cada uno.
