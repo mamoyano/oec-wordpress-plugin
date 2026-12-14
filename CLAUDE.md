@@ -3714,3 +3714,9 @@ plantilla no cambia.
 - La solicitud manda el email del administrador y la dirección de la pantalla: OEC le avisa ahí cuando los anuncios están listos.
 - `includes/class-oec-ajax.php`: la consulta de la ficha manda a Lead Journey el `utm_campaign`. Quien llega por una campaña con atribución (`socio-<número>`) queda con el socio 30 días para esa formación.
 
+
+## v1.5.58 — Meta Ads: formulario más claro (2026-12-14)
+
+- `includes/class-oec-meta-ads.php`: los porcentajes (90/60) vienen de `ads.oe.center` (`partner_pct` en `state`): no escribirlos acá. Necesita el Worker con ese dato publicado antes.
+- Formulario: diálogo "¿Qué es la atribución?", fecha de comienzo y de cierre con botones que completan "Hasta", casilla "Todos" en países, y qué hacemos con las imágenes y los comentarios. Cuba salió de la lista: Meta no permite anuncios ahí.
+- Detalle: ID de la edición (`te-…`) y, si la campaña ya existía en Meta (`plan.running`), desde qué día cuenta el gasto.

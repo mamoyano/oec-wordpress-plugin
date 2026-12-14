@@ -18,9 +18,10 @@ if (!class_exists('OEC_Meta_Ads')) {
         const SHOW    = 'oec_ads_show';
         const CHECKED = 'oec_ads_checked';
         const CRON    = 'oec_ads_refresh';
+        // Cuba no está: Meta no permite mostrar anuncios ahí.
         const COUNTRIES = [
             'AR' => 'Argentina', 'BO' => 'Bolivia', 'BR' => 'Brasil', 'CL' => 'Chile', 'CO' => 'Colombia', 'CR' => 'Costa Rica',
-            'CU' => 'Cuba', 'EC' => 'Ecuador', 'SV' => 'El Salvador', 'ES' => 'España', 'US' => 'Estados Unidos', 'GT' => 'Guatemala',
+            'EC' => 'Ecuador', 'SV' => 'El Salvador', 'ES' => 'España', 'US' => 'Estados Unidos', 'GT' => 'Guatemala',
             'HN' => 'Honduras', 'MX' => 'México', 'NI' => 'Nicaragua', 'PA' => 'Panamá', 'PY' => 'Paraguay', 'PE' => 'Perú',
             'PT' => 'Portugal', 'PR' => 'Puerto Rico', 'DO' => 'República Dominicana', 'UY' => 'Uruguay', 'VE' => 'Venezuela',
         ];
@@ -185,6 +186,11 @@ if (!class_exists('OEC_Meta_Ads')) {
                 .oec-ads-split { background: #f6f7f7; border-radius: 10px; padding: 12px 16px; margin-top: 12px; font-size: 14px; max-width: 480px; }
                 .oec-ads-split div { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
                 .oec-ads-countries { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+                .oec-ads-hint { color: #50575e; max-width: 720px; margin: 0 0 10px; }
+                .oec-ads-all { display: inline-block; font-weight: 600; margin-bottom: 8px; }
+                .oec-ads-dlg { border: 0; border-radius: 14px; padding: 24px 26px; width: min(540px, 92vw); color: #1d2327; font-size: 14px; }
+                .oec-ads-dlg::backdrop { background: rgba(15, 23, 32, .5); }
+                .oec-ads-dlg h2 { margin: 0 0 10px; } .oec-ads-dlg h3 { margin: 16px 0 4px; font-size: 14px; } .oec-ads-dlg .button { margin-top: 12px; }
                 .oec-ads textarea, .oec-ads input[type=url] { width: 100%; max-width: 720px; }
                 .oec-ads-files { margin: 8px 0 12px; padding: 0; list-style: none; }
                 .oec-ads-files li { display: flex; gap: 10px; align-items: center; }
@@ -223,7 +229,7 @@ if (!class_exists('OEC_Meta_Ads')) {
                 var CFG = <?php echo wp_json_encode($cfg, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
                 var main = document.getElementById('oec-ads-main'), D = null;
                 var CLOSED = ['finalizada', 'cancelada'], BEFORE = ['solicitada', 'preparacion', 'aprobar', 'ok_oec', 'lista'];
-                var NEXT = { solicitada: 'OEC la recibió y va a preparar los anuncios.', preparacion: 'OEC está preparando los anuncios.', aprobar: 'Los anuncios están listos. Míralos y apruébalos para que se publiquen.', ok_oec: 'Ya la aprobaste. OEC hace el último control antes de publicarla.', lista: 'Todo aprobado. OEC la publica en breve.', pausada: 'OEC la detuvo por el momento.' };
+                var NEXT = { solicitada: 'OEC la recibió y va a preparar los anuncios.', preparacion: 'OEC está preparando los anuncios.', aprobar: 'Los anuncios están listos. Míralos y, si te gustan, apruébalos.', ok_oec: 'Ya la aprobaste. OEC hace el último control antes de publicarla.', lista: 'Todo aprobado. OEC la publica en breve.', pausada: 'OEC la detuvo por el momento.' };
 
                 // Todo el texto entra como texto, nunca como HTML.
                 function el(tag, attrs, kids) {
@@ -246,7 +252,8 @@ if (!class_exists('OEC_Meta_Ads')) {
                 }
                 // El mismo formato que ads.oe.center (src/rules.js): la autorización tiene que coincidir letra por letra.
                 function usd(c) { var d = c % 100; return 'USD ' + String(Math.floor(c / 100)).replace(/\B(?=(\d{3})+$)/g, '.') + (d ? ',' + String(d).padStart(2, '0') : ''); }
-                function split(c, attrib) { var p = Math.floor(c * (attrib ? 100 : 60) / 100); return { partner: p, oec: c - p }; }
+                function pct(attrib) { return attrib ? D.partner_pct.with : D.partner_pct.without; }
+                function split(c, attrib) { var p = Math.floor(c * pct(attrib) / 100); return { partner: p, oec: c - p }; }
                 function consent(c, attrib) { return 'Autorizo a descontar de mi cuenta contable hasta ' + usd(split(c, attrib).partner) + ' por esta campaña. Se descuenta solo lo gastado.'; }
                 function day(s) { return s ? s.slice(0, 10).split('-').reverse().join('/') : ''; }
                 function local(s) { return new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString('es', { day: '2-digit', month: '2-digit', year: 'numeric' }); } // viene en UTC
@@ -294,10 +301,11 @@ if (!class_exists('OEC_Meta_Ads')) {
                     var link = function (u, t) { return el('div', {}, el('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, t)); };
                     row('Estado', chip(c)); if (c.reason) row('Motivo', c.reason);
                     row('Atribución', c.attrib ? 'Con atribución: los anuncios llevan a tu sitio' : 'Sin atribución: los anuncios llevan a la comunidad');
+                    row('Edición', c.edition + (c.edition_uid ? ' · ' + c.edition_uid : ''));
                     row('Monto total', usd(c.split.partner + c.split.oec) + (c.plan && c.plan.total_cents < c.budget_cents ? ' (autorizaste hasta ' + usd(c.budget_cents) + ')' : '')); row('Pones tú', 'hasta ' + usd(c.split.partner)); if (c.split.oec) row('Pone OEC', 'hasta ' + usd(c.split.oec));
                     if (c.plan) { row('Fechas', 'Del ' + day(c.plan.start) + ' al ' + day(c.plan.end)); row('Los anuncios llevan a', link(c.plan.url, c.plan.url)); }
                     else row('Fechas', [c.start_on ? 'Desde el ' + day(c.start_on) : '', c.end_on ? 'hasta el ' + day(c.end_on) : ''].filter(Boolean).join(' ') || 'Las que sugiera OEC');
-                    if (!c.plan) row('Países', c.countries.map(function (x) { return CFG.countries[x] || x; }).join(', ') || 'Los que sugiera OEC');
+                    if (!c.plan) row('Países', c.countries.length >= Object.keys(CFG.countries).length ? 'Todos' : names(c.countries) || 'Los que sugiera OEC');
                     if (c.notes) row('Comentarios', c.notes);
                     if (c.link || c.assets.length) row('Material', [].concat(c.link ? link(c.link, c.link) : [], c.assets.map(function (a) { return link(a.url, a.name || a.url); })));
                     row('La pidió', c.requested_by + ', el ' + local(c.created_at)); if (c.partner_ok_at && c.plan) row('La aprobó', c.partner_ok_by + ', el ' + local(c.partner_ok_at));
@@ -323,10 +331,16 @@ if (!class_exists('OEC_Meta_Ads')) {
                     return el('div', { 'class': 'oec-ads-tw' }, el('table', {}, [el('thead', {}, el('tr', {}, head.map(function (h) { return el('th', { scope: 'col', 'class': h[0] === '#' ? 'num' : null }, h.replace('#', '')); }))), el('tbody', {}, rows)]));
                 }
 
+                // La campaña ya existía en Meta: desde cuándo el gasto es del socio.
+                function already(c) {
+                    return c.results && c.results.count_from ? 'Estos anuncios ya se mostraban antes de tu solicitud. El gasto cuenta para ti desde el ' + day(c.results.count_from) + ': lo anterior lo pagó OEC.'
+                        : 'Estos anuncios ya se están mostrando y los paga OEC. Si los apruebas, siguen con tu presupuesto. Solo se te cuenta lo que se gaste desde entonces.';
+                }
+
                 // Lo que se aprueba: a quién, cuánto y cada anuncio como se va a ver.
                 function proposal(c) {
                     var p = c.plan;
-                    return [el('h2', { style: 'margin-top:0' }, 'Los anuncios'), p.summary ? el('p', { style: 'white-space:pre-wrap' }, p.summary) : null,
+                    return [el('h2', { style: 'margin-top:0' }, 'Los anuncios'), p.running ? el('p', { 'class': 'oec-ads-sug' }, already(c)) : null, p.summary ? el('p', { style: 'white-space:pre-wrap' }, p.summary) : null,
                         el('div', { 'class': 'oec-ads-grid' }, p.ads.map(function (a) {
                             var view = el('div', { style: 'padding:0' }), tabs = el('div', { 'class': 'oec-ads-tabs' });
                             var put = function (m, b) {
@@ -378,6 +392,18 @@ if (!class_exists('OEC_Meta_Ads')) {
                     return out;
                 }
 
+                // A quién le queda la venta en cada caso.
+                function explain() {
+                    var close = el('button', { type: 'button', 'class': 'button button-primary', click: function () { dlg.close(); } }, 'Entendido');
+                    var part = function (a) { return 'Pones el ' + pct(a) + '\u00a0% de la campaña y OEC el ' + (100 - pct(a)) + '\u00a0%.'; };
+                    var dlg = el('dialog', { 'class': 'oec-ads-dlg', 'aria-labelledby': 'oec-ads-dt' }, [el('h2', { id: 'oec-ads-dt' }, '¿Qué es la atribución?'),
+                        el('p', {}, 'Cada venta se atribuye al sitio por el que se inscribe la persona. Por eso importa a dónde llevan los anuncios.'),
+                        el('h3', {}, 'Con atribución'), el('p', {}, 'El anuncio lleva a la página de la formación en tu sitio. La persona se inscribe desde ahí y tú ganas la atribución porcentual de la venta. ' + part(true)),
+                        el('h3', {}, 'Sin atribución'), el('p', {}, 'El anuncio lleva a la página de la formación en la comunidad de OEC. La atribución porcentual de la venta la gana Online Education Center. ' + part(false)), close]);
+                    dlg.addEventListener('close', function () { dlg.remove(); });
+                    main.append(dlg); dlg.showModal();
+                }
+
                 function form(f, s) {
                     var files = [], err = el('p', { 'class': 'oec-ads-err', role: 'alert' });
                     var radio = function (v, t, d, off) { return el('label', { 'class': 'oec-ads-opt' }, [el('input', { type: 'radio', name: 'attrib', value: v, required: true, disabled: off, change: calc }), el('div', {}, [el('strong', {}, t), el('span', {}, d)])]); };
@@ -395,28 +421,38 @@ if (!class_exists('OEC_Meta_Ads')) {
                     } }, 'Elegir imágenes o videos');
                     var notes = el('textarea', { id: 'oec-ads-n', rows: 4, maxlength: 4000 }), drive = el('input', { type: 'url', id: 'oec-ads-d', placeholder: 'https://' });
                     var send = el('button', { type: 'submit', 'class': 'button button-primary button-hero' }, 'Enviar solicitud');
+                    var hint = function (t) { return el('p', { 'class': 'oec-ads-hint' }, t); };
                     var lab = function (id, t) { return el('label', { 'for': id, 'class': 'oec-ads-l' }, t); };
-                    var boxes = Object.keys(CFG.countries).map(function (k) { return el('label', {}, [el('input', { type: 'checkbox', name: 'country', value: k }), ' ' + CFG.countries[k]]); });
+                    var all = el('input', { type: 'checkbox', change: function () { picks.forEach(function (x) { x.checked = all.checked; }); } });
+                    var picks = Object.keys(CFG.countries).map(function (k) { return el('input', { type: 'checkbox', name: 'country', value: k, change: function () {
+                        var n = picks.filter(function (x) { return x.checked; }).length; all.checked = n === picks.length; all.indeterminate = n > 0 && n < picks.length;
+                    } }); });
+                    var boxes = picks.map(function (x) { return el('label', {}, [x, ' ' + CFG.countries[x.value]]); });
+                    // Las fechas de la formación, y un toque para terminar en una de ellas.
+                    var begun = f.start && f.start <= CFG.today, until = function (d, t) { return el('button', { type: 'button', 'class': 'button', click: function () { end.value = d; } }, t + ' (' + day(d) + ')'); };
+                    var facts = [f.async ? 'Esta formación se puede empezar en cualquier momento.' : f.start ? (begun ? 'La formación empezó el ' : 'La formación empieza el ') + day(f.start) + '.' : '', f.end ? (begun ? 'La inscripción sigue abierta hasta el ' : 'La inscripción cierra el ') + day(f.end) + '.' : ''].filter(Boolean).join(' ');
+                    var quick = [f.start && !begun && (!f.end || f.start <= f.end) ? until(f.start, 'Hasta el comienzo') : null, f.end ? until(f.end, 'Hasta el cierre de inscripción') : null].filter(Boolean);
 
                     var fm = el('form', { 'class': 'oec-ads-card', submit: function (e) {
                         e.preventDefault(); err.textContent = ''; send.disabled = true; send.textContent = 'Enviando…';
                         var v = vals();
                         post('request', { formation_id: f.id, attrib: v.attrib ? '1' : '0', budget_usd: v.cents / 100, consent: consent(v.cents, v.attrib), start_on: start.value, end_on: end.value,
-                            countries: [].map.call(fm.querySelectorAll('[name=country]:checked'), function (x) { return x.value; }).join(','), notes: notes.value, link: drive.value, assets: files.map(function (a) { return a.id; }).join(',') })
+                            countries: picks.filter(function (x) { return x.checked; }).map(function (x) { return x.value; }).join(','), notes: notes.value, link: drive.value, assets: files.map(function (a) { return a.id; }).join(',') })
                             .then(load).then(function () { main.prepend(el('div', { 'class': 'notice notice-success inline' }, el('p', {}, 'Recibimos tu solicitud. Puedes seguir su estado en esta pantalla.'))); window.scrollTo(0, 0); })
                             .catch(function (x) { send.disabled = false; send.textContent = 'Enviar solicitud'; err.textContent = x.message || 'No pudimos confirmar si se envió. Actualiza la página antes de repetir.'; err.scrollIntoView({ block: 'center' }); });
                     } }, [
-                        el('h2', { style: 'margin-top:0' }, 'Solicitar campaña'), el('p', { 'class': 'oec-ads-sub' }, f.title + (f.end ? ' · La inscripción cierra el ' + day(f.end) : '')),
+                        el('h2', { style: 'margin-top:0' }, 'Solicitar campaña'), el('p', { 'class': 'oec-ads-sub' }, f.title + (f.edition ? ' · Edición ' + f.edition : '')),
                         s ? el('div', { 'class': 'oec-ads-sug', style: 'margin-bottom:20px' }, [el('strong', {}, 'OEC te sugiere: ' + s.text), el('p', {}, s.reason)]) : null,
                         el('fieldset', {}, [el('legend', {}, '¿A dónde llevan los anuncios?'), el('div', { 'class': 'oec-ads-opts' }, [
-                            radio('0', 'Sin atribución', 'A la página de la formación en la comunidad de OEC. Tú pones el 60 % y OEC el 40 %.', false),
-                            radio('1', 'Con atribución', D.attrib_ready ? 'A tu sitio. Tú pones el 100 %.' : 'A tu sitio. Todavía no está disponible: falta activar la medición de ventas. Escríbele a OEC para activarla.', !D.attrib_ready)])]),
+                            radio('0', 'Sin atribución', 'Los anuncios llevan a la comunidad de OEC, que gana la atribución de las ventas. Tú pones el ' + pct(false) + '\u00a0% y OEC el ' + (100 - pct(false)) + '\u00a0%.', false),
+                            radio('1', 'Con atribución', 'Los anuncios llevan a tu sitio y ganas la atribución de las ventas. Tú pones el ' + pct(true) + '\u00a0% y OEC el ' + (100 - pct(true)) + '\u00a0%.' + (D.attrib_ready ? '' : ' Todavía no está disponible: falta activar la medición de ventas. Escríbele a OEC para activarla.'), !D.attrib_ready)]),
+                            el('p', {}, el('button', { type: 'button', 'class': 'button-link', click: explain }, '¿Qué es la atribución?'))]),
                         el('fieldset', {}, [lab('oec-ads-b', 'Monto total de la campaña (USD)'), budget, el('p', { 'class': 'description' }, 'Mínimo ' + usd(D.min_cents) + '. Es el total, no por día.'), res]),
                         el('h2', {}, 'Opcional'), el('p', { 'class': 'oec-ads-meta', style: 'margin-bottom:16px' }, 'Lo que dejes vacío lo define OEC y lo ves antes de aprobar.'),
-                        el('fieldset', { 'class': 'oec-ads-two' }, [el('div', {}, [lab('oec-ads-s', 'Desde'), start]), el('div', {}, [lab('oec-ads-e', 'Hasta'), end])]),
-                        el('fieldset', {}, [el('legend', {}, 'Países'), el('div', { 'class': 'oec-ads-countries' }, boxes)]),
-                        el('fieldset', {}, [el('span', { 'class': 'oec-ads-l' }, 'Imágenes y videos'), pick, ul, lab('oec-ads-d', 'O el enlace a una carpeta con tu material'), drive]),
-                        el('fieldset', {}, [lab('oec-ads-n', 'Textos o comentarios'), notes]),
+                        el('fieldset', {}, [el('legend', {}, 'Fechas de la campaña'), facts ? hint(facts) : null, el('div', { 'class': 'oec-ads-two' }, [el('div', {}, [lab('oec-ads-s', 'Desde'), start]), el('div', {}, [lab('oec-ads-e', 'Hasta'), end])]), quick.length ? el('div', { 'class': 'oec-ads-btns' }, quick) : null]),
+                        el('fieldset', {}, [el('legend', {}, 'Países'), el('label', { 'class': 'oec-ads-all' }, [all, ' Todos']), el('div', { 'class': 'oec-ads-countries' }, boxes)]),
+                        el('fieldset', {}, [el('span', { 'class': 'oec-ads-l' }, 'Imágenes y videos'), hint('Nos sirven como orientación. Podemos usarlos dentro de los anuncios, por ejemplo de fondo, pero no son las piezas finales: esas las diseña OEC y las ves antes de aprobar.'), pick, ul, lab('oec-ads-d', 'O el enlace a una carpeta con tu material'), drive]),
+                        el('fieldset', {}, [lab('oec-ads-n', 'Textos o comentarios'), hint('Cuéntanos qué es lo más destacable de la formación, a quién le sirve y qué te gustaría transmitir. Nos orienta para escribir los anuncios: no hace falta que sean los textos finales.'), notes]),
                         el('label', { 'class': 'oec-ads-ok' }, [ok, okText]), err, send]);
                     function vals() { var r = fm && fm.querySelector('[name=attrib]:checked'); return { attrib: r ? r.value === '1' : null, cents: Math.round(Number(budget.value) * 100) || 0 }; }
                     function calc() {
@@ -425,7 +461,7 @@ if (!class_exists('OEC_Meta_Ads')) {
                         okText.textContent = ready ? consent(v.cents, v.attrib) : 'Elige a dónde llevan los anuncios y el monto para ver cuánto autorizas a descontar.';
                         res.hidden = !ready; if (!ready) return;
                         var p = split(v.cents, v.attrib), row = function (a, b) { return el('div', {}, [el('span', {}, a), el('strong', {}, usd(b))]); };
-                        res.replaceChildren(row('Pones tú (' + (v.attrib ? '100' : '60') + ' %), hasta', p.partner), v.attrib ? '' : row('Pone OEC (40 %), hasta', p.oec));
+                        res.replaceChildren(row('Pones tú (' + pct(v.attrib) + ' %), hasta', p.partner), row('Pone OEC (' + (100 - pct(v.attrib)) + ' %), hasta', p.oec));
                     }
                     calc(); go(back(), fm);
                 }
