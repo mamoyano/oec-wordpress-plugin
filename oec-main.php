@@ -2,7 +2,7 @@
 /*
 Plugin Name: Online Education Center for Wordpress
 Description: Integración avanzada con OEC usando Twig.
-Version: 1.5.55
+Version: 1.5.56
 Author: Online Education Center
 */
 
@@ -372,6 +372,7 @@ require_once plugin_dir_path(__FILE__) . 'includes/class-oec-visits.php';
 require_once plugin_dir_path(__FILE__) . 'includes/class-oec-meta-pixel.php';
 require_once plugin_dir_path(__FILE__) . 'includes/class-oec-mi-viaje.php';
 require_once plugin_dir_path(__FILE__) . 'includes/class-oec-mi-viaje-auto.php';
+require_once plugin_dir_path(__FILE__) . 'includes/class-oec-meta-ads.php';
 
 
 // ─────────────────────────────────────────────────────────────────
@@ -1322,4 +1323,6 @@ new OEC_Brochure();
 OEC_Site_Registry::init(); // aviso diario a journey.oe.center (brochure en PDF)
 register_deactivation_hook(__FILE__, [OEC_Site_Registry::class, 'deactivate']);
 register_deactivation_hook(__FILE__, [OEC_Mi_Viaje_Auto::class, 'deactivate']);
+OEC_Meta_Ads::init();         // Meta Ads: solo en los sitios que habilitó OEC
+register_deactivation_hook(__FILE__, [OEC_Meta_Ads::class, 'deactivate']);
 register_deactivation_hook(__FILE__, function () { wp_clear_scheduled_hook('oec_catalog_refresh'); });

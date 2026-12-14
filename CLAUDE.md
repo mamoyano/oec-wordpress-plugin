@@ -3699,3 +3699,11 @@ plantilla no cambia.
   después (GTM) no se detecta: en ese caso, dejar el campo vacío.
 - Filtro `oec_meta_pixel_id` para apagarlo o condicionarlo al aviso de cookies. Después de guardar hay que vaciar la caché.
 - Probado en local con un ID inventado: PageView, ViewContent y AddToCart salen una vez cada uno.
+
+## v1.5.56 — Meta Ads: solicitar campañas (2026-12-14)
+
+`includes/class-oec-meta-ads.php` (wp-admin → OEC → Meta Ads). Habla con `ads.oe.center` (carpeta `ads/` de Lead Journey; diseño en
+`docs/meta-ads-socios.md`). Solo en socios y con el sitio habilitado en el panel de OEC.
+- El menú depende de la opción `oec_ads_show`, que se actualiza por WP-Cron como mucho una vez por hora. Si el servidor no contesta, queda como estaba.
+- El texto de la autorización del descuento tiene que coincidir letra por letra con `consentText()` de `ads/src/rules.js`: si cambia uno, cambiar el otro.
+- Las piezas se mandan como ID de adjunto y el servidor arma el enlace. Filtro `oec_ads_url` para probar en local.
