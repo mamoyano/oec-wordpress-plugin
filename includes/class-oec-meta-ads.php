@@ -130,7 +130,13 @@ if (!class_exists('OEC_Meta_Ads')) {
                         'link'         => esc_url_raw(self::post('link')),
                         'assets'       => $assets,
                         'by'           => $by,
+                        'email'        => $u->user_email, // a quién se le avisa cuando los anuncios están listos
+                        'admin_url'    => admin_url('admin.php?page=' . self::PAGE),
                     ]], 25);
+                    break;
+                case 'approve':
+                case 'changes':
+                    [$code, $d] = self::remote(self::post('op'), ['id' => absint($_POST['id'] ?? 0), 'version' => absint($_POST['version'] ?? 0), 'by' => $by, 'note' => self::post('note', true)]);
                     break;
                 case 'cancel':
                     [$code, $d] = self::remote('cancel', ['id' => absint($_POST['id'] ?? 0), 'by' => $by]);
@@ -163,7 +169,7 @@ if (!class_exists('OEC_Meta_Ads')) {
                 .oec-ads-sug p { margin: 2px 0 0; color: #50575e; }
                 .oec-ads-chip { display: inline-block; border-radius: 20px; padding: 3px 10px; font-size: 12px; font-weight: 600; background: #f0f0f1; white-space: nowrap; }
                 .oec-ads-chip--solicitada, .oec-ads-chip--preparacion, .oec-ads-chip--ok_oec, .oec-ads-chip--aprobar { background: #fcf3dc; color: #7a4d00; }
-                .oec-ads-chip--activa { background: #e3f6e7; color: #14672a; }
+                .oec-ads-chip--activa, .oec-ads-chip--lista { background: #e3f6e7; color: #14672a; }
                 .oec-ads-chip--cancelada { background: #fbeaea; color: #8a2424; }
                 .oec-ads .button-primary { background: var(--b); border-color: var(--b); }
                 .oec-ads .button-primary:hover, .oec-ads .button-primary:focus { background: #0c465d; border-color: #0c465d; }
@@ -188,6 +194,23 @@ if (!class_exists('OEC_Meta_Ads')) {
                 .oec-ads-err:empty { display: none; }
                 .oec-ads dl { display: grid; grid-template-columns: 190px 1fr; gap: 8px 16px; margin: 16px 0; }
                 .oec-ads dt { color: #646970; } .oec-ads dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+                .oec-ads h3.oec-ads-h { margin: 24px 0 10px; font-size: 15px; }
+                .oec-ads-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+                .oec-ads-ad { border: 1px solid #dcdcde; border-radius: 12px; overflow: hidden; }
+                .oec-ads-ad > div { padding: 12px 14px; }
+                .oec-ads-ad .oec-ads-txt { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 10px; }
+                .oec-ads-ad img, .oec-ads-ad video { display: block; width: 100%; height: 320px; object-fit: contain; background: #f0f2f4; }
+                .oec-ads-tabs { display: flex; gap: 6px; padding: 10px 14px 0 !important; }
+                .oec-ads-tabs .button[aria-pressed=true] { background: var(--b); border-color: var(--b); color: #fff; }
+                .oec-ads-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 12px 0; }
+                .oec-ads-kpis div { background: #f6f7f7; border-radius: 10px; padding: 12px 16px; color: #50575e; }
+                .oec-ads-kpis strong { display: block; font-size: 21px; line-height: 1.3; color: #1d2327; }
+                .oec-ads-tw { overflow-x: auto; }
+                .oec-ads table { width: 100%; border-collapse: collapse; }
+                .oec-ads th, .oec-ads td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
+                .oec-ads th { color: #646970; font-weight: 500; white-space: nowrap; }
+                .oec-ads .num { text-align: right; white-space: nowrap; }
+                .oec-ads-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
                 @media (max-width: 600px) { .oec-ads-top { flex-direction: column; } .oec-ads dl { grid-template-columns: 1fr; gap: 2px; } .oec-ads dd { margin-bottom: 10px; } }
             </style>
             <div class="wrap oec-ads">
@@ -199,8 +222,8 @@ if (!class_exists('OEC_Meta_Ads')) {
             (function () {
                 var CFG = <?php echo wp_json_encode($cfg, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
                 var main = document.getElementById('oec-ads-main'), D = null;
-                var CLOSED = ['finalizada', 'cancelada'], BEFORE = ['solicitada', 'preparacion', 'aprobar', 'ok_oec'];
-                var NEXT = { solicitada: 'OEC la recibió y va a preparar los anuncios.', preparacion: 'OEC está preparando los anuncios.' };
+                var CLOSED = ['finalizada', 'cancelada'], BEFORE = ['solicitada', 'preparacion', 'aprobar', 'ok_oec', 'lista'];
+                var NEXT = { solicitada: 'OEC la recibió y va a preparar los anuncios.', preparacion: 'OEC está preparando los anuncios.', aprobar: 'Los anuncios están listos. Míralos y apruébalos para que se publiquen.', ok_oec: 'Ya la aprobaste. OEC hace el último control antes de publicarla.', lista: 'Todo aprobado. OEC la publica en breve.', pausada: 'OEC la detuvo por el momento.' };
 
                 // Todo el texto entra como texto, nunca como HTML.
                 function el(tag, attrs, kids) {
@@ -245,8 +268,8 @@ if (!class_exists('OEC_Meta_Ads')) {
                         out.push(el('h2', {}, 'Tus campañas'));
                         D.campaigns.forEach(function (c) {
                             out.push(el('div', { 'class': 'oec-ads-card oec-ads-top' }, [
-                                el('div', {}, [el('h3', {}, c.title), el('p', { 'class': 'oec-ads-meta' }, (c.attrib ? 'Con atribución' : 'Sin atribución') + ' · ' + usd(c.budget_cents) + ' en total · Solicitada el ' + local(c.created_at)), el('p', {}, chip(c)), c.reason ? el('p', { 'class': 'oec-ads-meta' }, 'Motivo: ' + c.reason) : NEXT[c.status] ? el('p', { 'class': 'oec-ads-meta' }, NEXT[c.status]) : null]),
-                                el('button', { type: 'button', 'class': 'button', 'aria-label': 'Ver campaña: ' + c.title, click: function () { detail(c); } }, 'Ver')]));
+                                el('div', {}, [el('h3', {}, c.title), el('p', { 'class': 'oec-ads-meta' }, (c.attrib ? 'Con atribución' : 'Sin atribución') + ' · ' + usd(c.split.partner + c.split.oec) + ' en total · Solicitada el ' + local(c.created_at)), el('p', {}, chip(c)), c.reason ? el('p', { 'class': 'oec-ads-meta' }, 'Motivo: ' + c.reason) : NEXT[c.status] ? el('p', { 'class': 'oec-ads-meta' }, NEXT[c.status]) : null]),
+                                el('button', { type: 'button', 'class': 'button' + (c.status === 'aprobar' ? ' button-primary' : ''), 'aria-label': (c.status === 'aprobar' ? 'Revisar anuncios: ' : 'Ver campaña: ') + c.title, click: function () { detail(c); } }, c.status === 'aprobar' ? 'Revisar anuncios' : 'Ver')]));
                         });
                     }
                     if (D.enabled) {
@@ -271,12 +294,13 @@ if (!class_exists('OEC_Meta_Ads')) {
                     var link = function (u, t) { return el('div', {}, el('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, t)); };
                     row('Estado', chip(c)); if (c.reason) row('Motivo', c.reason);
                     row('Atribución', c.attrib ? 'Con atribución: los anuncios llevan a tu sitio' : 'Sin atribución: los anuncios llevan a la comunidad');
-                    row('Monto total', usd(c.budget_cents)); row('Pones tú', 'hasta ' + usd(c.split.partner)); if (c.split.oec) row('Pone OEC', 'hasta ' + usd(c.split.oec));
-                    row('Fechas', [c.start_on ? 'Desde el ' + day(c.start_on) : '', c.end_on ? 'hasta el ' + day(c.end_on) : ''].filter(Boolean).join(' ') || 'Las que sugiera OEC');
-                    row('Países', c.countries.map(function (x) { return CFG.countries[x] || x; }).join(', ') || 'Los que sugiera OEC');
+                    row('Monto total', usd(c.split.partner + c.split.oec) + (c.plan && c.plan.total_cents < c.budget_cents ? ' (autorizaste hasta ' + usd(c.budget_cents) + ')' : '')); row('Pones tú', 'hasta ' + usd(c.split.partner)); if (c.split.oec) row('Pone OEC', 'hasta ' + usd(c.split.oec));
+                    if (c.plan) { row('Fechas', 'Del ' + day(c.plan.start) + ' al ' + day(c.plan.end)); row('Los anuncios llevan a', link(c.plan.url, c.plan.url)); }
+                    else row('Fechas', [c.start_on ? 'Desde el ' + day(c.start_on) : '', c.end_on ? 'hasta el ' + day(c.end_on) : ''].filter(Boolean).join(' ') || 'Las que sugiera OEC');
+                    if (!c.plan) row('Países', c.countries.map(function (x) { return CFG.countries[x] || x; }).join(', ') || 'Los que sugiera OEC');
                     if (c.notes) row('Comentarios', c.notes);
                     if (c.link || c.assets.length) row('Material', [].concat(c.link ? link(c.link, c.link) : [], c.assets.map(function (a) { return link(a.url, a.name || a.url); })));
-                    row('La pidió', c.requested_by + ', el ' + local(c.created_at));
+                    row('La pidió', c.requested_by + ', el ' + local(c.created_at)); if (c.partner_ok_at && c.plan) row('La aprobó', c.partner_ok_by + ', el ' + local(c.partner_ok_at));
                     var box = el('div'), ask = el('button', { type: 'button', 'class': 'button', click: function () {
                         var yes = el('button', { type: 'button', 'class': 'button button-primary', click: function () {
                             yes.disabled = true; err.textContent = '';
@@ -285,7 +309,73 @@ if (!class_exists('OEC_Meta_Ads')) {
                         box.replaceChildren(el('p', {}, '¿Retiras esta solicitud? No se te descuenta nada y puedes pedir otra cuando quieras.'), yes, ' ', el('button', { type: 'button', 'class': 'button', click: function () { box.replaceChildren(ask); } }, 'No, dejarla')); yes.focus();
                     } }, 'Retirar solicitud');
                     if (BEFORE.indexOf(c.status) >= 0) box.append(ask);
-                    go(back(), el('div', { 'class': 'oec-ads-card' }, [el('h2', { style: 'margin-top:0' }, c.title), dl, err, box]));
+                    var card = function () { return el('div', { 'class': 'oec-ads-card' }, [].slice.call(arguments)); }, out = [back(), card(el('h2', { style: 'margin-top:0' }, c.title), NEXT[c.status] ? el('p', {}, NEXT[c.status]) : null, dl)];
+                    if (c.results) out.push(card.apply(null, results(c)));
+                    if (c.plan) out.push(card.apply(null, proposal(c)));
+                    if (c.status === 'aprobar') out.push(card.apply(null, decide(c)));
+                    if (box.childNodes.length) out.push(el('div', {}, [err, box]));
+                    go.apply(null, out);
+                }
+
+                function names(list) { return list.map(function (x) { return CFG.countries[x] || x; }).join(', '); }
+                function num(x) { return String(Math.round(x || 0)).replace(/\B(?=(\d{3})+$)/g, '.'); }
+                function table(head, rows) {
+                    return el('div', { 'class': 'oec-ads-tw' }, el('table', {}, [el('thead', {}, el('tr', {}, head.map(function (h) { return el('th', { scope: 'col', 'class': h[0] === '#' ? 'num' : null }, h.replace('#', '')); }))), el('tbody', {}, rows)]));
+                }
+
+                // Lo que se aprueba: a quién, cuánto y cada anuncio como se va a ver.
+                function proposal(c) {
+                    var p = c.plan;
+                    return [el('h2', { style: 'margin-top:0' }, 'Los anuncios'), p.summary ? el('p', { style: 'white-space:pre-wrap' }, p.summary) : null,
+                        el('div', { 'class': 'oec-ads-grid' }, p.ads.map(function (a) {
+                            var view = el('div', { style: 'padding:0' }), tabs = el('div', { 'class': 'oec-ads-tabs' });
+                            var put = function (m, b) {
+                                view.replaceChildren(m.type === 'video' ? el('video', { src: m.url, poster: m.cover, controls: true, preload: 'none', playsinline: true }) : el('img', { src: m.url, alt: 'Anuncio: ' + a.title }));
+                                [].forEach.call(tabs.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+                            };
+                            var label = { '4x5': 'En el muro', '1x1': 'Cuadrado', '9x16': 'En historias' };
+                            a.media.forEach(function (m) { var b = el('button', { type: 'button', 'class': 'button button-small', click: function () { put(m, b); } }, label[m.format]); tabs.append(b); });
+                            put(a.media[0], tabs.children[0]);
+                            return el('div', { 'class': 'oec-ads-ad' }, [view, a.media.length > 1 ? tabs : null, el('div', {}, [el('p', { 'class': 'oec-ads-txt' }, a.text), el('strong', {}, a.title), a.desc ? el('p', { 'class': 'oec-ads-meta' }, a.desc) : null])]);
+                        })),
+                        el('h3', { 'class': 'oec-ads-h' }, 'A quién se los mostramos'),
+                        table(['Grupo', 'Personas', 'Países', 'Edad', '#Monto'], p.adsets.map(function (s) { return el('tr', {}, [el('td', {}, el('strong', {}, s.name)), el('td', {}, s.audience), el('td', {}, names(s.countries)), el('td', {}, s.age_min + (s.age_max >= 65 ? ' o más' : ' a ' + s.age_max)), el('td', { 'class': 'num' }, usd(s.budget_cents))]); }))];
+                }
+
+                function decide(c) {
+                    var err = el('p', { 'class': 'oec-ads-err', role: 'alert' }), box = el('div');
+                    var fail = function (b) { return function (e) { b.disabled = false; err.textContent = e.message || 'No pudimos confirmar tu respuesta. Actualiza la página antes de repetir.'; }; };
+                    var said = function (t) { return function () { main.prepend(el('div', { 'class': 'notice notice-success inline' }, el('p', {}, t))); window.scrollTo(0, 0); }; };
+                    var first = function () {
+                        var yes = el('button', { type: 'button', 'class': 'button button-primary button-hero', click: function () { yes.disabled = true; err.textContent = ''; post('approve', { id: c.id, version: c.version }).then(load).then(said('Aprobaste la campaña. OEC hace el último control y la publica.')).catch(fail(yes)); } }, 'Aprobar');
+                        box.replaceChildren(el('div', { 'class': 'oec-ads-btns' }, [yes, el('button', { type: 'button', 'class': 'button button-hero', click: second }, 'Pedir cambios')]));
+                    };
+                    var second = function () {
+                        var t = el('textarea', { id: 'oec-ads-ch', rows: 4, maxlength: 2000 });
+                        var send = el('button', { type: 'button', 'class': 'button button-primary', click: function () { err.textContent = ''; if (!t.value.trim()) { err.textContent = 'Escribe qué quieres cambiar.'; t.focus(); return; } send.disabled = true; post('changes', { id: c.id, version: c.version, note: t.value }).then(load).then(said('Recibimos tu pedido. Te avisamos cuando los anuncios estén listos para revisar de nuevo.')).catch(fail(send)); } }, 'Enviar');
+                        box.replaceChildren(el('label', { 'for': 'oec-ads-ch', 'class': 'oec-ads-l' }, '¿Qué quieres cambiar?'), t, el('div', { 'class': 'oec-ads-btns' }, [send, el('button', { type: 'button', 'class': 'button', click: first }, 'Volver')])); t.focus();
+                    };
+                    first();
+                    return [el('h2', { style: 'margin-top:0' }, '¿Aprobamos esta campaña?'), el('p', {}, 'Si la apruebas, se te descuentan hasta ' + usd(c.split.partner) + ', solo por lo que se gaste.'), err, box];
+                }
+
+                function results(c) {
+                    var r = c.results, t = r.totals, days = (Date.now() - new Date(r.live_on.replace(' ', 'T') + 'Z')) / 864e5, roas = function (x) { return x.spend ? (x.value / x.spend).toFixed(2).replace('.', ',') : '—'; };
+                    var out = [el('h2', { style: 'margin-top:0' }, 'Resultados'), el('p', { 'class': 'oec-ads-meta' }, r.synced_at ? 'Datos actualizados el ' + local(r.synced_at) + '. Las inscripciones y su valor son los que informa Meta: pueden incluir otras formaciones y sumarse con unos días de demora.' : 'La campaña ya está publicada. Los resultados aparecen a partir de mañana.')];
+                    if (!r.synced_at) return out;
+                    var few = t.purchases === 0 || days < 3, kpi = function (a, b) { return el('div', {}, [a, el('strong', {}, b)]); };
+                    out.push(el('div', { 'class': 'oec-ads-kpis' }, [kpi('Gastado', usd(t.spend)), kpi('Inscripciones', num(t.purchases)), few ? null : kpi('Costo por inscripción', usd(Math.round(t.spend / t.purchases))), few ? null : kpi('Por cada dólar, vuelven', 'USD ' + roas(t))]));
+                    if (few && c.status !== 'finalizada') out.push(el('p', {}, 'Todavía no hay datos suficientes para saber cómo rinde.'));
+                    if (c.status === 'finalizada') out.push(el('p', {}, el('strong', {}, 'Terminó el ' + day(r.live_end) + '. De lo gastado, te corresponden ' + usd(r.spent_split.partner) + '.')));
+                    var cells = function (x) { return [usd(x.spend), num(x.impressions), num(x.clicks), num(x.purchases), usd(x.value), few ? '—' : roas(x)].map(function (v) { return el('td', { 'class': 'num' }, v); }); };
+                    var rows = [];
+                    ((c.plan || {}).adsets || []).forEach(function (s) {
+                        var d = r.adsets[s.key]; if (!d) return;
+                        rows.push(el('tr', {}, [el('td', {}, el('strong', {}, s.name))].concat(cells(d.totals))));
+                        s.ads.forEach(function (k) { var a = c.plan.ads.filter(function (x) { return x.key === k; })[0]; if (d.ads[k]) rows.push(el('tr', {}, [el('td', { style: 'padding-left:26px' }, a ? a.title : k)].concat(cells(d.ads[k])))); });
+                    });
+                    if (rows.length) out.push(table(['Grupo y anuncio', '#Gastado', '#Veces visto', '#Clics', '#Inscripciones', '#Valor', '#ROAS'], rows));
+                    return out;
                 }
 
                 function form(f, s) {

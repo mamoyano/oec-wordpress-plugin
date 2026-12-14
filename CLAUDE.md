@@ -3707,3 +3707,10 @@ plantilla no cambia.
 - El menú depende de la opción `oec_ads_show`, que se actualiza por WP-Cron como mucho una vez por hora. Si el servidor no contesta, queda como estaba.
 - El texto de la autorización del descuento tiene que coincidir letra por letra con `consentText()` de `ads/src/rules.js`: si cambia uno, cambiar el otro.
 - Las piezas se mandan como ID de adjunto y el servidor arma el enlace. Filtro `oec_ads_url` para probar en local.
+
+## v1.5.57 — Meta Ads: aprobar anuncios y ver resultados (2026-12-14)
+
+- `includes/class-oec-meta-ads.php`: pantalla de aprobación (anuncios, a quién y monto; **Aprobar** / **Pedir cambios**, con la versión vista: si OEC la cambió, hay que mirarla de nuevo) y de resultados (datos de Meta por grupo y anuncio). Con menos de 3 días o sin ventas no muestra ROAS. Estado nuevo: `lista` ("Aprobada").
+- La solicitud manda el email del administrador y la dirección de la pantalla: OEC le avisa ahí cuando los anuncios están listos.
+- `includes/class-oec-ajax.php`: la consulta de la ficha manda a Lead Journey el `utm_campaign`. Quien llega por una campaña con atribución (`socio-<número>`) queda con el socio 30 días para esa formación.
+
