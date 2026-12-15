@@ -225,6 +225,12 @@ if (!class_exists('OEC_Meta_Ads')) {
                 .oec-ads th, .oec-ads td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
                 .oec-ads th { color: #646970; font-weight: 500; white-space: nowrap; }
                 .oec-ads .num { text-align: right; white-space: nowrap; }
+                .oec-ads tr.oec-ads-set td { background: #eef5f9; font-weight: 600; }
+                .oec-ads tr.oec-ads-one td { color: #50575e; font-size: 13px; }
+                .oec-ads tr.oec-ads-one td:first-child { padding-left: 28px; }
+                .oec-ads-more { background: none; border: 0; padding: 0; margin-left: 10px; color: var(--b); cursor: pointer; font: inherit; font-weight: 400; font-size: 13px; text-decoration: underline; }
+                .oec-ads-go { display: block; }
+                .oec-ads-dest { font-size: 13px; margin: 0 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
                 .oec-ads-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
                 @media (max-width: 600px) { .oec-ads-top { flex-direction: column; } .oec-ads dl { grid-template-columns: 1fr; gap: 2px; } .oec-ads dd { margin-bottom: 10px; } }
             </style>
@@ -395,13 +401,13 @@ if (!class_exists('OEC_Meta_Ads')) {
                         el('div', { 'class': 'oec-ads-grid' }, p.ads.map(function (a) {
                             var view = el('div', { style: 'padding:0' }), tabs = el('div', { 'class': 'oec-ads-tabs' });
                             var put = function (m, b) {
-                                view.replaceChildren(m.type === 'video' ? el('video', { src: m.url, poster: m.cover, controls: true, preload: 'none', playsinline: true }) : el('img', { src: m.url, alt: 'Anuncio: ' + a.title }));
+                                view.replaceChildren(m.type === 'video' ? el('video', { src: m.url, poster: m.cover, controls: true, preload: 'none', playsinline: true }) : el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', title: 'Abrir la página a la que lleva el anuncio', 'class': 'oec-ads-go' }, el('img', { src: m.url, alt: 'Anuncio: ' + a.title + '. Abre la página a la que lleva.' })));
                                 [].forEach.call(tabs.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
                             };
                             var label = { '4x5': 'En el muro', '1x1': 'Cuadrado', '9x16': 'En historias' };
                             a.media.forEach(function (m) { var b = el('button', { type: 'button', 'class': 'button button-small', click: function () { put(m, b); } }, label[m.format]); tabs.append(b); });
                             put(a.media[0], tabs.children[0]);
-                            return el('div', { 'class': 'oec-ads-ad' }, [view, a.media.length > 1 ? tabs : null, el('div', {}, [a.colab && p.partnership ? el('p', { 'class': 'oec-ads-meta' }, 'En colaboración con @' + p.partnership) : null, el('p', { 'class': 'oec-ads-txt' }, a.text), el('strong', {}, a.title), a.desc ? el('p', { 'class': 'oec-ads-meta' }, a.desc) : null])]);
+                            return el('div', { 'class': 'oec-ads-ad' }, [view, a.media.length > 1 ? tabs : null, el('div', {}, [p.url ? el('p', { 'class': 'oec-ads-dest', title: p.url }, ['Lleva a: ', el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, p.url.replace(/^https:\/\//, ''))]) : null, a.colab && p.partnership ? el('p', { 'class': 'oec-ads-meta' }, 'En colaboración con @' + p.partnership) : null, el('p', { 'class': 'oec-ads-txt' }, a.text), el('strong', {}, a.title), a.desc ? el('p', { 'class': 'oec-ads-meta' }, a.desc) : null])]);
                         })),
                         el('h3', { 'class': 'oec-ads-h' }, 'A quién se los mostramos'),
                         table(['Grupo', 'Personas', 'Países', 'Edad', '#Monto'], p.adsets.map(function (s) { return el('tr', {}, [el('td', {}, el('strong', {}, s.name)), el('td', {}, s.audience), el('td', {}, names(s.countries)), el('td', {}, s.age_min + (s.age_max >= 65 ? ' o más' : ' a ' + s.age_max)), el('td', { 'class': 'num' }, usd(s.budget_cents))]); }))];
@@ -428,18 +434,20 @@ if (!class_exists('OEC_Meta_Ads')) {
                     var r = c.results, t = r.totals, days = (Date.now() - new Date(r.live_on.replace(' ', 'T') + 'Z')) / 864e5, roas = function (x) { return x.spend ? (x.value / x.spend).toFixed(2).replace('.', ',') : '—'; };
                     var out = [el('h2', { style: 'margin-top:0' }, 'Resultados'), el('p', { 'class': 'oec-ads-meta' }, r.synced_at ? 'Datos actualizados el ' + local(r.synced_at) + '. Las inscripciones y su valor son los que informa Meta: pueden incluir otras formaciones y sumarse con unos días de demora.' : 'La campaña ya está publicada. Los resultados aparecen a partir de mañana.')];
                     if (!r.synced_at) return out;
-                    var few = t.purchases === 0 || days < 3, kpi = function (a, b) { return el('div', {}, [a, el('strong', {}, b)]); };
+                    var few = t.purchases === 0, kpi = function (a, b) { return el('div', {}, [a, el('strong', {}, b)]); };
                     out.push(el('div', { 'class': 'oec-ads-kpis' }, [kpi('Gastado', usd(t.spend)), kpi('Inscripciones', num(t.purchases)), few ? null : kpi('Costo por inscripción', usd(Math.round(t.spend / t.purchases))), few ? null : kpi('Por cada dólar, vuelven', 'USD ' + roas(t))]));
-                    if (few && c.status !== 'finalizada') out.push(el('p', {}, 'Todavía no hay datos suficientes para saber cómo rinde.'));
+                    if (c.status !== 'finalizada' && (few || days < 3)) out.push(el('p', {}, few ? 'Todavía no hay inscripciones para saber cómo rinde.' : 'Son los primeros días: estos números todavía pueden cambiar mucho.'));
                     if (c.status === 'finalizada') out.push(el('p', {}, el('strong', {}, 'Terminó el ' + day(r.live_end) + '. De lo gastado, te corresponden ' + usd(r.spent_split.partner) + '.')));
-                    var cells = function (x) { return [usd(x.spend), num(x.impressions), num(x.clicks), num(x.purchases), usd(x.value), few ? '—' : roas(x)].map(function (v) { return el('td', { 'class': 'num' }, v); }); };
+                    var cells = function (x) { return [usd(x.spend), num(x.impressions), num(x.clicks), num(x.purchases), usd(x.value), roas(x)].map(function (v) { return el('td', { 'class': 'num' }, v); }); };
                     var rows = [];
                     ((c.plan || {}).adsets || []).forEach(function (s) {
                         var d = r.adsets[s.key]; if (!d) return;
-                        rows.push(el('tr', {}, [el('td', {}, el('strong', {}, s.name))].concat(cells(d.totals))));
-                        s.ads.forEach(function (k) { var a = c.plan.ads.filter(function (x) { return x.key === k; })[0]; if (d.ads[k]) rows.push(el('tr', {}, [el('td', { style: 'padding-left:26px' }, a ? a.title : k)].concat(cells(d.ads[k])))); });
+                        var mine = s.ads.filter(function (k) { return d.ads[k]; }).map(function (k) { var a = c.plan.ads.filter(function (x) { return x.key === k; })[0]; return el('tr', { 'class': 'oec-ads-one', hidden: true }, [el('td', {}, 'Anuncio: ' + (a ? a.title : k))].concat(cells(d.ads[k]))); });
+                        var more = mine.length ? el('button', { type: 'button', 'class': 'oec-ads-more', 'aria-expanded': 'false', click: function () { var open = more.getAttribute('aria-expanded') !== 'true'; more.setAttribute('aria-expanded', open ? 'true' : 'false'); more.textContent = open ? 'Ocultar' : (mine.length === 1 ? 'Ver el anuncio' : 'Ver los ' + mine.length + ' anuncios'); mine.forEach(function (r) { r.hidden = !open; }); } }, mine.length === 1 ? 'Ver el anuncio' : 'Ver los ' + mine.length + ' anuncios') : null;
+                        rows.push(el('tr', { 'class': 'oec-ads-set' }, [el('td', {}, ['Grupo: ' + s.name, more])].concat(cells(d.totals))));
+                        rows = rows.concat(mine);
                     });
-                    if (rows.length) out.push(table(['Grupo y anuncio', '#Gastado', '#Veces visto', '#Clics', '#Inscripciones', '#Valor', '#ROAS'], rows));
+                    if (rows.length) out.push(table(['Grupo de anuncios', '#Gastado', '#Veces visto', '#Clics', '#Inscripciones', '#Valor', '#ROAS'], rows));
                     return out;
                 }
 
