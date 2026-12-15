@@ -143,6 +143,9 @@ if (!class_exists('OEC_Meta_Ads')) {
                 case 'cancel':
                     [$code, $d] = self::remote('cancel', ['id' => absint($_POST['id'] ?? 0), 'by' => $by]);
                     break;
+                case 'contact':
+                    [$code, $d] = self::remote('contact', ['wa_phone' => self::post('wa_phone'), 'wa_ok' => self::post('wa_ok') === '1', 'by' => $by]);
+                    break;
                 case 'seen':
                     [$code, $d] = self::remote('seen', ['id' => absint($_POST['id'] ?? 0), 'rec' => absint($_POST['rec'] ?? 0)]);
                     break;
@@ -285,6 +288,7 @@ if (!class_exists('OEC_Meta_Ads')) {
                 function list() {
                     var out = [];
                     if (!D.enabled) out.push(el('div', { 'class': 'oec-ads-card' }, 'Por ahora no puedes pedir campañas nuevas desde aquí. Si necesitas una, escríbele a OEC.'));
+                    if (D.enabled || D.campaigns.length) out.push(avisos());
                     if (D.campaigns.length) {
                         out.push(el('h2', {}, 'Tus campañas'));
                         D.campaigns.forEach(function (c) {
@@ -307,6 +311,37 @@ if (!class_exists('OEC_Meta_Ads')) {
                         });
                     }
                     show.apply(null, out);
+                }
+
+                // El celular para los avisos importantes por WhatsApp: opcional y solo con la casilla marcada.
+                function avisos() {
+                    var card = el('div', { 'class': 'oec-ads-card' }), err = el('p', { 'class': 'oec-ads-err', role: 'alert' });
+                    var head = el('h2', { style: 'margin-top:0' }, 'Avisos por WhatsApp');
+                    var why = el('p', { 'class': 'oec-ads-meta' }, 'Además del correo, te avisamos por WhatsApp solo cuando tienes que hacer algo: cuando una campaña está lista para que la apruebes, si lleva una semana esperando tu respuesta o si le queda poco presupuesto. Llegan desde el número oficial de OEC.');
+                    var shown = function () {
+                        if (D.wa) {
+                            card.replaceChildren(head, el('p', {}, 'Recibes los avisos en el +' + D.wa.phone + '.'), why, el('div', { 'class': 'oec-ads-btns' }, [el('button', { type: 'button', 'class': 'button', click: edit }, 'Cambiar el celular'), el('button', { type: 'button', 'class': 'button-link', click: function () { save('', false); } }, 'Dejar de recibir avisos')]), err);
+                        } else card.replaceChildren(head, why, el('button', { type: 'button', 'class': 'button', click: edit }, 'Recibir avisos por WhatsApp'), err);
+                    };
+                    var save = function (phone, ok, b) {
+                        err.textContent = ''; if (b) b.disabled = true;
+                        post('contact', { wa_phone: phone, wa_ok: ok ? '1' : '0' }).then(function (r) { D.wa = r.wa; shown(); }).catch(function (e) { if (b) b.disabled = false; err.textContent = e.message || 'No pudimos guardarlo. Prueba de nuevo en unos minutos.'; });
+                    };
+                    var edit = function () {
+                        var tel = el('input', { type: 'tel', id: 'oec-ads-wa', placeholder: '+34 600 123 456', maxlength: 25, autocomplete: 'tel', style: 'max-width:260px;width:100%', value: D.wa ? '+' + D.wa.phone : '' });
+                        var ok = el('input', { type: 'checkbox', id: 'oec-ads-wa-ok' });
+                        var b = el('button', { type: 'button', 'class': 'button button-primary', click: function () {
+                            if (!tel.value.trim()) { err.textContent = 'Escribe tu celular.'; tel.focus(); return; }
+                            if (!ok.checked) { err.textContent = 'Para recibir avisos por WhatsApp, marca la casilla de aceptación.'; ok.focus(); return; }
+                            save(tel.value, true, b);
+                        } }, 'Guardar');
+                        card.replaceChildren(head, why, el('label', { 'for': 'oec-ads-wa', 'class': 'oec-ads-l' }, 'Tu celular, con el código de país'), tel,
+                            el('p', {}, el('label', {}, [ok, ' Acepto recibir avisos de OEC por WhatsApp sobre mis campañas de Meta Ads. Puedo dejar de recibirlos cuando quiera desde esta pantalla.'])),
+                            err, el('div', { 'class': 'oec-ads-btns' }, [b, el('button', { type: 'button', 'class': 'button', click: shown }, 'Cancelar')]));
+                        tel.focus();
+                    };
+                    shown();
+                    return card;
                 }
 
                 function detail(c) {
