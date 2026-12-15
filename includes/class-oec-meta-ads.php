@@ -143,6 +143,9 @@ if (!class_exists('OEC_Meta_Ads')) {
                 case 'cancel':
                     [$code, $d] = self::remote('cancel', ['id' => absint($_POST['id'] ?? 0), 'by' => $by]);
                     break;
+                case 'seen':
+                    [$code, $d] = self::remote('seen', ['id' => absint($_POST['id'] ?? 0), 'rec' => absint($_POST['rec'] ?? 0)]);
+                    break;
                 default:
                     wp_send_json_error(null, 400);
                     return;
@@ -169,6 +172,8 @@ if (!class_exists('OEC_Meta_Ads')) {
                 .oec-ads-meta { color: #646970; margin: 0; }
                 .oec-ads-sug { background: #eef7fa; border-left: 3px solid var(--b); border-radius: 0 8px 8px 0; padding: 10px 14px; margin-top: 12px; }
                 .oec-ads-sug p { margin: 2px 0 0; color: #50575e; }
+                .oec-ads-new { display: inline-block; margin-left: 6px; border-radius: 20px; padding: 3px 10px; font-size: 12px; font-weight: 600; background: #dbeafe; color: #1e40af; white-space: nowrap; }
+                .oec-ads-rec { border-left: 4px solid #2271b1; background: #f6f9fc; padding: 12px 16px; margin: 0 0 12px; white-space: pre-wrap; }
                 .oec-ads-chip { display: inline-block; border-radius: 20px; padding: 3px 10px; font-size: 12px; font-weight: 600; background: #f0f0f1; white-space: nowrap; }
                 .oec-ads-chip--solicitada, .oec-ads-chip--preparacion, .oec-ads-chip--ok_oec, .oec-ads-chip--aprobar { background: #fcf3dc; color: #7a4d00; }
                 .oec-ads-chip--activa, .oec-ads-chip--lista { background: #e3f6e7; color: #14672a; }
@@ -261,6 +266,14 @@ if (!class_exists('OEC_Meta_Ads')) {
                 function show() { main.replaceChildren.apply(main, arguments); }
                 function go() { show.apply(null, arguments); window.scrollTo(0, 0); var h = main.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
                 function chip(c) { return el('span', { 'class': 'oec-ads-chip oec-ads-chip--' + c.status }, c.status_label); }
+                // Hay una recomendación de OEC que el socio todavía no abrió.
+                function unread(c) { return c.recs && c.recs.length && c.recs[0].id > (c.rec_seen || 0); }
+                function recs(c) {
+                    var out = [el('h2', { style: 'margin-top:0' }, 'Recomendación de OEC'), el('p', { 'class': 'oec-ads-meta' }, 'Del ' + local(c.recs[0].at) + '. Revisamos tu campaña tres veces por semana: lunes, miércoles y viernes.'), el('div', { 'class': 'oec-ads-rec' }, c.recs[0].text)];
+                    if (c.recs.length > 1) out.push(el('details', {}, [el('summary', {}, 'Recomendaciones anteriores (' + (c.recs.length - 1) + ')')].concat(c.recs.slice(1).map(function (x) { return el('div', {}, [el('p', { 'class': 'oec-ads-meta' }, 'Del ' + local(x.at)), el('div', { 'class': 'oec-ads-rec' }, x.text)]); }))));
+                    if (unread(c)) { var id = c.recs[0].id; post('seen', { id: c.id, rec: id }).then(function () { c.rec_seen = id; }).catch(function () {}); }
+                    return out;
+                }
                 function back() { return el('p', {}, el('button', { type: 'button', 'class': 'button-link', click: list }, '← Volver')); }
 
                 function load() {
@@ -276,8 +289,8 @@ if (!class_exists('OEC_Meta_Ads')) {
                         out.push(el('h2', {}, 'Tus campañas'));
                         D.campaigns.forEach(function (c) {
                             out.push(el('div', { 'class': 'oec-ads-card oec-ads-top' }, [
-                                el('div', {}, [el('h3', {}, c.title), el('p', { 'class': 'oec-ads-meta' }, (c.attrib ? 'Con atribución' : 'Sin atribución') + ' · ' + usd(c.split.partner + c.split.oec) + ' en total · Solicitada el ' + local(c.created_at)), el('p', {}, chip(c)), c.reason ? el('p', { 'class': 'oec-ads-meta' }, 'Motivo: ' + c.reason) : NEXT[c.status] ? el('p', { 'class': 'oec-ads-meta' }, NEXT[c.status]) : null]),
-                                el('button', { type: 'button', 'class': 'button' + (c.status === 'aprobar' ? ' button-primary' : ''), 'aria-label': (c.status === 'aprobar' ? 'Revisar anuncios: ' : 'Ver campaña: ') + c.title, click: function () { detail(c); } }, c.status === 'aprobar' ? 'Revisar anuncios' : 'Ver')]));
+                                el('div', {}, [el('h3', {}, c.title), el('p', { 'class': 'oec-ads-meta' }, (c.attrib ? 'Con atribución' : 'Sin atribución') + ' · ' + usd(c.split.partner + c.split.oec) + ' en total · Solicitada el ' + local(c.created_at)), el('p', {}, [chip(c), unread(c) ? el('span', { 'class': 'oec-ads-new' }, 'Recomendación nueva') : null]), c.reason ? el('p', { 'class': 'oec-ads-meta' }, 'Motivo: ' + c.reason) : NEXT[c.status] ? el('p', { 'class': 'oec-ads-meta' }, NEXT[c.status]) : null]),
+                                el('button', { type: 'button', 'class': 'button' + (c.status === 'aprobar' ? ' button-primary' : ''), 'aria-label': (c.status === 'aprobar' ? 'Revisar anuncios: ' : unread(c) ? 'Ver la recomendación nueva: ' : 'Ver campaña: ') + c.title, click: function () { detail(c); } }, c.status === 'aprobar' ? 'Revisar anuncios' : unread(c) ? 'Ver recomendación' : 'Ver')]));
                         });
                     }
                     if (D.enabled) {
@@ -320,6 +333,7 @@ if (!class_exists('OEC_Meta_Ads')) {
                     } }, 'Retirar solicitud');
                     if (BEFORE.indexOf(c.status) >= 0) box.append(ask);
                     var card = function () { return el('div', { 'class': 'oec-ads-card' }, [].slice.call(arguments)); }, out = [back(), card(el('h2', { style: 'margin-top:0' }, c.title), NEXT[c.status] ? el('p', {}, NEXT[c.status]) : null, dl)];
+                    if (c.recs && c.recs.length) out.push(card.apply(null, recs(c)));
                     if (c.results) out.push(card.apply(null, results(c)));
                     if (c.plan) out.push(card.apply(null, proposal(c)));
                     if (c.status === 'aprobar') out.push(card.apply(null, decide(c)));
