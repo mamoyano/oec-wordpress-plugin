@@ -129,6 +129,7 @@ if (!class_exists('OEC_Meta_Ads')) {
                         'countries'    => array_values(array_intersect(array_keys(self::COUNTRIES), explode(',', self::post('countries')))),
                         'notes'        => self::post('notes', true),
                         'link'         => esc_url_raw(self::post('link')),
+                        'partner_ig'   => self::post('partner_ig'),
                         'assets'       => $assets,
                         'by'           => $by,
                         'email'        => $u->user_email, // a quién se le avisa cuando los anuncios están listos
@@ -306,6 +307,7 @@ if (!class_exists('OEC_Meta_Ads')) {
                     if (c.plan) { row('Fechas', 'Del ' + day(c.plan.start) + ' al ' + day(c.plan.end)); row('Los anuncios llevan a', link(c.plan.url, c.plan.url)); }
                     else row('Fechas', [c.start_on ? 'Desde el ' + day(c.start_on) : '', c.end_on ? 'hasta el ' + day(c.end_on) : ''].filter(Boolean).join(' ') || 'Las que sugiera OEC');
                     if (!c.plan) row('Países', c.countries.length >= Object.keys(CFG.countries).length ? 'Todos' : names(c.countries) || 'Los que sugiera OEC');
+                    if (c.partner_ig) row('En colaboración con', '@' + c.partner_ig);
                     if (c.notes) row('Comentarios', c.notes);
                     if (c.link || c.assets.length) row('Material', [].concat(c.link ? link(c.link, c.link) : [], c.assets.map(function (a) { return link(a.url, a.name || a.url); })));
                     row('La pidió', c.requested_by + ', el ' + local(c.created_at)); if (c.partner_ok_at && c.plan) row('La aprobó', c.partner_ok_by + ', el ' + local(c.partner_ok_at));
@@ -350,7 +352,7 @@ if (!class_exists('OEC_Meta_Ads')) {
                             var label = { '4x5': 'En el muro', '1x1': 'Cuadrado', '9x16': 'En historias' };
                             a.media.forEach(function (m) { var b = el('button', { type: 'button', 'class': 'button button-small', click: function () { put(m, b); } }, label[m.format]); tabs.append(b); });
                             put(a.media[0], tabs.children[0]);
-                            return el('div', { 'class': 'oec-ads-ad' }, [view, a.media.length > 1 ? tabs : null, el('div', {}, [el('p', { 'class': 'oec-ads-txt' }, a.text), el('strong', {}, a.title), a.desc ? el('p', { 'class': 'oec-ads-meta' }, a.desc) : null])]);
+                            return el('div', { 'class': 'oec-ads-ad' }, [view, a.media.length > 1 ? tabs : null, el('div', {}, [a.colab && p.partnership ? el('p', { 'class': 'oec-ads-meta' }, 'En colaboración con @' + p.partnership) : null, el('p', { 'class': 'oec-ads-txt' }, a.text), el('strong', {}, a.title), a.desc ? el('p', { 'class': 'oec-ads-meta' }, a.desc) : null])]);
                         })),
                         el('h3', { 'class': 'oec-ads-h' }, 'A quién se los mostramos'),
                         table(['Grupo', 'Personas', 'Países', 'Edad', '#Monto'], p.adsets.map(function (s) { return el('tr', {}, [el('td', {}, el('strong', {}, s.name)), el('td', {}, s.audience), el('td', {}, names(s.countries)), el('td', {}, s.age_min + (s.age_max >= 65 ? ' o más' : ' a ' + s.age_max)), el('td', { 'class': 'num' }, usd(s.budget_cents))]); }))];
@@ -419,6 +421,7 @@ if (!class_exists('OEC_Meta_Ads')) {
                         }
                         frame.open();
                     } }, 'Elegir imágenes o videos');
+                    var ig = el('input', { type: 'text', id: 'oec-ads-ig', placeholder: '@tucuenta', maxlength: 100, autocomplete: 'off', style: 'max-width:320px;width:100%' });
                     var notes = el('textarea', { id: 'oec-ads-n', rows: 4, maxlength: 4000 }), drive = el('input', { type: 'url', id: 'oec-ads-d', placeholder: 'https://' });
                     var send = el('button', { type: 'submit', 'class': 'button button-primary button-hero' }, 'Enviar solicitud');
                     var hint = function (t) { return el('p', { 'class': 'oec-ads-hint' }, t); };
@@ -437,7 +440,7 @@ if (!class_exists('OEC_Meta_Ads')) {
                         e.preventDefault(); err.textContent = ''; send.disabled = true; send.textContent = 'Enviando…';
                         var v = vals();
                         post('request', { formation_id: f.id, attrib: v.attrib ? '1' : '0', budget_usd: v.cents / 100, consent: consent(v.cents, v.attrib), start_on: start.value, end_on: end.value,
-                            countries: picks.filter(function (x) { return x.checked; }).map(function (x) { return x.value; }).join(','), notes: notes.value, link: drive.value, assets: files.map(function (a) { return a.id; }).join(',') })
+                            countries: picks.filter(function (x) { return x.checked; }).map(function (x) { return x.value; }).join(','), notes: notes.value, partner_ig: ig.value, link: drive.value, assets: files.map(function (a) { return a.id; }).join(',') })
                             .then(load).then(function () { main.prepend(el('div', { 'class': 'notice notice-success inline' }, el('p', {}, 'Recibimos tu solicitud. Puedes seguir su estado en esta pantalla.'))); window.scrollTo(0, 0); })
                             .catch(function (x) { send.disabled = false; send.textContent = 'Enviar solicitud'; err.textContent = x.message || 'No pudimos confirmar si se envió. Actualiza la página antes de repetir.'; err.scrollIntoView({ block: 'center' }); });
                     } }, [
@@ -452,6 +455,7 @@ if (!class_exists('OEC_Meta_Ads')) {
                         el('fieldset', {}, [el('legend', {}, 'Fechas de la campaña'), facts ? hint(facts) : null, el('div', { 'class': 'oec-ads-two' }, [el('div', {}, [lab('oec-ads-s', 'Desde'), start]), el('div', {}, [lab('oec-ads-e', 'Hasta'), end])]), quick.length ? el('div', { 'class': 'oec-ads-btns' }, quick) : null]),
                         el('fieldset', {}, [el('legend', {}, 'Países'), el('label', { 'class': 'oec-ads-all' }, [all, ' Todos']), el('div', { 'class': 'oec-ads-countries' }, boxes)]),
                         el('fieldset', {}, [el('span', { 'class': 'oec-ads-l' }, 'Imágenes y videos'), hint('Nos sirven como orientación. Podemos usarlos dentro de los anuncios, por ejemplo de fondo, pero no son las piezas finales: esas las diseña OEC y las ves antes de aprobar.'), pick, ul, lab('oec-ads-d', 'O el enlace a una carpeta con tu material'), drive]),
+                        el('fieldset', {}, [lab('oec-ads-ig', 'Tu cuenta de Instagram para anuncios en colaboración (opcional)'), hint('Además de los anuncios de siempre, hacemos copias en colaboración: aparecen publicadas por la comunidad y por tu cuenta juntas, con tu nombre y tu foto. Suelen generar más confianza y mejores resultados. Instagram te va a pedir que aceptes la colaboración, y te avisamos cuándo. Si prefieres no hacerlo, déjalo vacío.'), ig]),
                         el('fieldset', {}, [lab('oec-ads-n', 'Textos o comentarios'), hint('Cuéntanos qué es lo más destacable de la formación, a quién le sirve y qué te gustaría transmitir. Nos orienta para escribir los anuncios: no hace falta que sean los textos finales.'), notes]),
                         el('label', { 'class': 'oec-ads-ok' }, [ok, okText]), err, send]);
                     function vals() { var r = fm && fm.querySelector('[name=attrib]:checked'); return { attrib: r ? r.value === '1' : null, cents: Math.round(Number(budget.value) * 100) || 0 }; }
