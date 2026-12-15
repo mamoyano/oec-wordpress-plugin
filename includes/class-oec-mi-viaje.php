@@ -77,7 +77,10 @@ if (!class_exists('OEC_Mi_Viaje')) {
         /** ¿Está abierta la inscripción? Si no hay datos de la formación: no. */
         public static function is_open($f) {
             if (!$f) return false;
-            return $f['async'] || (preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['enrollment_end']) && $f['enrollment_end'] >= current_time('Y-m-d'));
+            // Asincrónica: abierta solo si la API la lista como abierta (regla de Mario, 25/11/2026, la misma de Journey).
+            // Sin 'listed' (caché anterior a la 1.5.63 o lista de abiertas que no llegó entera): como antes, abierta.
+            if ($f['async']) return $f['listed'] ?? true;
+            return (preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['enrollment_end']) && $f['enrollment_end'] >= current_time('Y-m-d'));
         }
 
         /** {vencimiento}: "15 de diciembre de 2026", el día en que cierra la inscripción ('' si no tiene). */
@@ -356,29 +359,40 @@ if (!class_exists('OEC_Mi_Viaje')) {
         private static function fetch_formations() {
             $token = (string) get_option('oec_token', '');
             $out = [];
-            $complete = false;
-            for ($pg = 1; $pg <= 40 && $token !== ''; $pg++) {
-                $res = wp_remote_get('https://oas-api.onlineeducation.center/api-oas/v1/trainings?relevance=0&pg=' . $pg, [
-                    'headers' => ['X-API-TOKEN' => $token, 'Accept' => 'application/json'],
-                    'timeout' => class_exists('OEC_Api') ? OEC_Api::TIMEOUT : 8,
-                ]);
-                if (is_wp_error($res) || wp_remote_retrieve_response_code($res) >= 400) break;
-                $d = json_decode(wp_remote_retrieve_body($res), true);
-                if (!is_array($d) || !is_array($d['data'] ?? null)) break;
-                foreach ($d['data'] as $t) {
-                    if (!preg_match('/^t-[A-Za-z0-9]{14}$/', (string) ($t['id'] ?? ''))) continue;
-                    $out[] = [
-                        'id'             => $t['id'],
-                        'title'          => (string) ($t['title'] ?? ''),
-                        'slug'           => (string) ($t['slug'] ?? ''),
-                        'start'          => substr((string) ($t['start'] ?? ''), 0, 10),
-                        'enrollment_end' => substr((string) ($t['enrollment_end'] ?? ''), 0, 10),
-                        'edition'        => (int) ($t['edition_number'] ?? 0),
-                        'async'          => strpos(strtoupper((string) ($t['synchronicity'] ?? '')), 'ASYNC') === 0,
-                    ];
+            $done = [];
+            // Primero las abiertas y después las cerradas: así se sabe cuáles lista la API como abiertas.
+            foreach (['opened', 'closed'] as $enr) {
+                $done[$enr] = false;
+                for ($pg = 1; $pg <= 40 && $token !== ''; $pg++) {
+                    $res = wp_remote_get('https://oas-api.onlineeducation.center/api-oas/v1/trainings?relevance=0&enrollment=' . $enr . '&pg=' . $pg, [
+                        'headers' => ['X-API-TOKEN' => $token, 'Accept' => 'application/json'],
+                        'timeout' => class_exists('OEC_Api') ? OEC_Api::TIMEOUT : 8,
+                    ]);
+                    if (is_wp_error($res) || wp_remote_retrieve_response_code($res) >= 400) break;
+                    $d = json_decode(wp_remote_retrieve_body($res), true);
+                    if (!is_array($d) || !is_array($d['data'] ?? null)) break;
+                    foreach ($d['data'] as $t) {
+                        if (!preg_match('/^t-[A-Za-z0-9]{14}$/', (string) ($t['id'] ?? ''))) continue;
+                        if (isset($out[$t['id']])) continue;
+                        $out[$t['id']] = [
+                            'id'             => $t['id'],
+                            'title'          => (string) ($t['title'] ?? ''),
+                            'slug'           => (string) ($t['slug'] ?? ''),
+                            'start'          => substr((string) ($t['start'] ?? ''), 0, 10),
+                            'enrollment_end' => substr((string) ($t['enrollment_end'] ?? ''), 0, 10),
+                            'edition'        => (int) ($t['edition_number'] ?? 0),
+                            'async'          => strpos(strtoupper((string) ($t['synchronicity'] ?? '')), 'ASYNC') === 0,
+                            'listed'         => $enr === 'opened',
+                        ];
+                    }
+                    if ($pg >= intval($d['meta']['pagination']['total_pages'] ?? 1)) { $done[$enr] = true; break; }
                 }
-                if ($pg >= intval($d['meta']['pagination']['total_pages'] ?? 1)) { $complete = (bool) $out; break; }
             }
+            $out = array_values($out);
+            // Si la lista de abiertas no llegó entera, no se sabe cuáles lo están: sin 'listed', como antes.
+            if (!$done['opened']) foreach ($out as &$f) unset($f['listed']);
+            unset($f);
+            $complete = $out && $done['opened'] && $done['closed'];
             return [$out, $complete];
         }
 
