@@ -231,6 +231,7 @@ if (!class_exists('OEC_Meta_Ads')) {
                 .oec-ads-more { background: none; border: 0; padding: 0; margin-left: 10px; color: var(--b); cursor: pointer; font: inherit; font-weight: 400; font-size: 13px; text-decoration: underline; }
                 .oec-ads-go { display: block; }
                 .oec-ads-dest { font-size: 13px; margin: 0 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .oec-ads-live { font-size: 13px; margin: 0 0 6px; font-weight: 600; }
                 .oec-ads-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
                 @media (max-width: 600px) { .oec-ads-top { flex-direction: column; } .oec-ads dl { grid-template-columns: 1fr; gap: 2px; } .oec-ads dd { margin-bottom: 10px; } }
             </style>
@@ -399,15 +400,20 @@ if (!class_exists('OEC_Meta_Ads')) {
                     var p = c.plan;
                     return [el('h2', { style: 'margin-top:0' }, 'Los anuncios'), p.running ? el('p', { 'class': 'oec-ads-sug' }, already(c)) : null, p.summary ? el('p', { style: 'white-space:pre-wrap' }, p.summary) : null,
                         el('div', { 'class': 'oec-ads-grid' }, p.ads.map(function (a) {
-                            var view = el('div', { style: 'padding:0' }), tabs = el('div', { 'class': 'oec-ads-tabs' });
+                            var view = el('div', { style: 'padding:0' }), tabs = el('div', { 'class': 'oec-ads-tabs' }), live = el('p', { 'class': 'oec-ads-live' });
                             var put = function (m, b) {
                                 view.replaceChildren(m.type === 'video' ? el('video', { src: m.url, poster: m.cover, controls: true, preload: 'none', playsinline: true }) : el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', title: 'Abrir la página a la que lleva el anuncio', 'class': 'oec-ads-go' }, el('img', { src: m.url, alt: 'Anuncio: ' + a.title + '. Abre la página a la que lleva.' })));
                                 [].forEach.call(tabs.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+                                // Ya publicado: dónde verlo y compartirlo.
+                                var go = function (u, t) { return u ? el('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, t) : null; };
+                                var ls = m.live ? [go(m.live.ig, 'Instagram'), go(m.live.fb, 'Facebook'), go(m.live.preview, 'Vista previa de Meta')].filter(Boolean) : [];
+                                live.replaceChildren.apply(live, ls.length ? ['Verlo publicado: '].concat(ls.reduce(function (o, x, i) { return o.concat(i ? [' · ', x] : [x]); }, [])) : []);
+                                live.hidden = !ls.length;
                             };
                             var label = { '4x5': 'En el muro', '1x1': 'Cuadrado', '9x16': 'En historias' };
                             a.media.forEach(function (m) { var b = el('button', { type: 'button', 'class': 'button button-small', click: function () { put(m, b); } }, label[m.format]); tabs.append(b); });
                             put(a.media[0], tabs.children[0]);
-                            return el('div', { 'class': 'oec-ads-ad' }, [view, a.media.length > 1 ? tabs : null, el('div', {}, [p.url ? el('p', { 'class': 'oec-ads-dest', title: p.url }, ['Lleva a: ', el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, p.url.replace(/^https:\/\//, ''))]) : null, a.colab && p.partnership ? el('p', { 'class': 'oec-ads-meta' }, 'En colaboración con @' + p.partnership) : null, el('p', { 'class': 'oec-ads-txt' }, a.text), el('strong', {}, a.title), a.desc ? el('p', { 'class': 'oec-ads-meta' }, a.desc) : null])]);
+                            return el('div', { 'class': 'oec-ads-ad' }, [view, a.media.length > 1 ? tabs : null, el('div', {}, [live, p.url ? el('p', { 'class': 'oec-ads-dest', title: p.url }, ['Lleva a: ', el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, p.url.replace(/^https:\/\//, ''))]) : null, a.colab && p.partnership ? el('p', { 'class': 'oec-ads-meta' }, 'En colaboración con @' + p.partnership) : null, el('p', { 'class': 'oec-ads-txt' }, a.text), el('strong', {}, a.title), a.desc ? el('p', { 'class': 'oec-ads-meta' }, a.desc) : null])]);
                         })),
                         el('h3', { 'class': 'oec-ads-h' }, 'A quién se los mostramos'),
                         table(['Grupo', 'Personas', 'Países', 'Edad', '#Monto'], p.adsets.map(function (s) { return el('tr', {}, [el('td', {}, el('strong', {}, s.name)), el('td', {}, s.audience), el('td', {}, names(s.countries)), el('td', {}, s.age_min + (s.age_max >= 65 ? ' o más' : ' a ' + s.age_max)), el('td', { 'class': 'num' }, usd(s.budget_cents))]); }))];
