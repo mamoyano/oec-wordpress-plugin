@@ -2,7 +2,7 @@
 /*
 Plugin Name: Online Education Center for Wordpress
 Description: Integración avanzada con OEC usando Twig.
-Version: 1.5.64
+Version: 1.5.65
 Author: Online Education Center
 */
 
@@ -146,14 +146,16 @@ if (!function_exists('oec_normalize_whatsapp')) {
  * el envío del formulario (OEC_Ajax::oec_more_info_ajax()).
  *
  * - Comunidad de OEC (dominio en OEC_CREDITS_ALLOWED_DOMAINS) y no incrustada: atiende OEC siempre
- *   (se ignoran el switch de ventas y b2c_package). Formulario a la CRM y chat con IA, siempre (desde la
+ *   (se ignoran el switch de ventas y b2c_package). Formulario a Lead Journey y chat con IA, siempre (desde la
  *   1.5.16; el chat deriva al WhatsApp de Lead Journey). Si el tema no ofrece el chat, WhatsApp de OEC.
  * - Sitio de socio o ficha incrustada:
- *     b2c_package true (o sin el dato): switch "Equipo de Ventas de OEC" → CRM + WhatsApp de OEC;
- *       apagado → email + WhatsApp del socio configurados en el plugin.
+ *     b2c_package true (o sin el dato): switch "Equipo de Ventas de OEC" → Lead Journey + WhatsApp de OEC;
+ *       apagado → email + WhatsApp del socio configurados en el plugin (sin email cargado, no hay formulario).
+ * - v1.5.65: "si atiende OEC, atiende Lead Journey": form = 'journey' en comunidades y socios por igual (se dio
+ *   de baja la CRM vieja).
  *     b2c_package false: email_b2c y/o phone_b2c de la organización; sin ninguno, no hay contacto.
  *
- * @return array form ('crm'|'partner'|''), email (destino si form = partner), whatsapp (dígitos o ''),
+ * @return array form ('journey'|'partner'|''), email (destino si form = partner), whatsapp (dígitos o ''),
  *               chat (bool), csm (mostrar la foto/nombre de nuestro Customer Success Manager),
  *               wa_partner (el WhatsApp es del socio: otro mensaje inicial y otros textos).
  */
@@ -183,7 +185,7 @@ if (!function_exists('oec_journey_wa_link')) {
 }
 if (!function_exists('oec_contact_channels_base')) {
     function oec_contact_channels_base($data, $embed = false, $open = true) {
-        $oec = ['form' => 'crm', 'email' => '', 'whatsapp' => OEC_SALES_WHATSAPP, 'chat' => false, 'csm' => true, 'wa_partner' => false];
+        $oec = ['form' => 'journey', 'email' => '', 'whatsapp' => OEC_SALES_WHATSAPP, 'chat' => false, 'csm' => true, 'wa_partner' => false];
 
         if (!$embed && function_exists('oec_credits_system_enabled') && oec_credits_system_enabled()) {
             // Comunidad: siempre el chat con IA del tema, que deriva al WhatsApp de Lead Journey con la
@@ -208,12 +210,13 @@ if (!function_exists('oec_contact_channels_base')) {
             }
             $email = sanitize_email(get_option('oec_ventas_email', ''));
             return [
-                // Sin email del socio cargado, el formulario sigue yendo a la CRM (como antes).
-                'form'     => is_email($email) ? 'partner' : 'crm',
+                // Sin email del socio cargado no hay formulario (v1.5.65: antes iba a la CRM vieja de OEC, que ya no
+                // existe; Lead Journey solo atiende a los socios con "Equipo de Ventas de OEC").
+                'form'     => is_email($email) ? 'partner' : '',
                 'email'    => is_email($email) ? $email : '',
                 'whatsapp' => oec_normalize_whatsapp(get_option('oec_ventas_whatsapp', '')),
                 'chat'     => false,
-                'csm'      => !is_email($email),
+                'csm'      => false,
                 'wa_partner' => true,
             ];
         }
@@ -232,11 +235,6 @@ if (!function_exists('oec_contact_channels_base')) {
 }
 
 
-// Endpoint en onlineeducation.center que da los números y contactos de Zoho por
-// etapa (server/zoho/partner-contacts.php). Las claves de Zoho viven allá.
-if (!defined('OEC_ZOHO_CONTACTS_ENDPOINT')) {
-    define('OEC_ZOHO_CONTACTS_ENDPOINT', 'https://onlineeducation.center/connections/zoho/partner-contacts.php');
-}
 
 
 // ─────────────────────────────────────────────────────────────────

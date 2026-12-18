@@ -159,11 +159,11 @@
 
 {# ══════════════════════════════════════════════════════════════
    CANAL DE CONTACTO — lo decide el plugin (oec_contact_channels(), oec-main.php) y llega en
-   extra.contact: form ('crm' | 'partner' | ''), whatsapp (número o ''), chat (bool), csm (bool).
+   extra.contact: form ('journey' | 'partner' | ''), whatsapp (número o ''), chat (bool), csm (bool).
    WhatsApp O chat con IA, nunca los dos.
-   - Comunidad de OEC (por dominio) y no incrustada: atiende OEC. Formulario a la CRM y WhatsApp
+   - Comunidad de OEC (por dominio) y no incrustada: atiende OEC. Formulario a Lead Journey y WhatsApp
      de OEC si la inscripción está abierta y cuesta USD 300 o más; si no, chat con IA.
-   - Sitio de socio o ficha incrustada: b2c_package true → switch de ventas (OEC: CRM + WhatsApp de
+   - Sitio de socio o ficha incrustada: b2c_package true → switch de ventas (OEC: Lead Journey + WhatsApp de
      OEC; socio: email + WhatsApp del socio configurados en el plugin). b2c_package false → email y
      WhatsApp de la organización (email_b2c / phone_b2c), los que haya.
    Lo que no corresponde (formulario, foto del CSM, la sección entera y sus enlaces) lo oculta el CSS

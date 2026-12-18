@@ -85,9 +85,8 @@ if (!class_exists('OEC_Ajax')) {
             $email    = sanitize_email($_POST['email']         ?? '');
             $country  = sanitize_text_field($_POST['country']  ?? 'AR');
             $question = mb_substr(sanitize_textarea_field(wp_unslash($_POST['question'] ?? '')), 0, 2000);
-            $locale   = sanitize_text_field($_POST['locale']   ?? 'es');
             // 1.5.51: la ficha pide un solo campo, "Nombre y apellido". Se corta en el primer espacio; con una sola
-            // palabra, el apellido queda vacío (la CRM recibe "-"). Las páginas en caché siguen mandando los dos.
+            // palabra, el apellido queda vacío. Las páginas en caché siguen mandando los dos.
             $fullname = trim(preg_replace('/\s+/u', ' ', sanitize_text_field($_POST['fullname'] ?? '')));
             if ($fullname !== '' && $name === '') {
                 $parts    = explode(' ', $fullname, 2);
@@ -111,38 +110,23 @@ if (!class_exists('OEC_Ajax')) {
             $embed    = !empty($_POST['embed']);
             $channels = function_exists('oec_contact_channels')
                 ? oec_contact_channels($data, $embed)
-                : ['form' => 'crm', 'email' => ''];
+                : ['form' => 'journey', 'email' => ''];
 
             if ($channels['form'] === 'partner' && $channels['email']) {
                 // v1.5.33: la consulta también queda en "Mi viaje" (Lead Journey), sin esperar la respuesta: el socio
                 // recibe su email igual aunque Lead Journey no responda.
                 if (class_exists('OEC_Mi_Viaje')) OEC_Mi_Viaje::lead($email, $uid, $name, $lastname, $phone, $country, $question, (array) $data, $data && self::enrollment_open($data));
                 $this->enviar_email_propio($channels['email'], $uid, $name, $lastname, $email, $phone, $country, $question, (array) $data);
-            } elseif ($channels['form'] === 'crm' && !$embed && class_exists('OEC_Journey_Chat') && OEC_Journey_Chat::active()
-                && self::consulta_journey_partner($email, $uid, $country, $name, $lastname, $phone, $question, $this->utm_from_post()['utm_campaign'])) {
-                // v1.5.27: socio con "Equipo de ventas de OEC" y el chat de Lead Journey activo: la consulta va directo
-                // al Worker con el token del sitio (la responde la IA por email, con su checkout y su firma). Si el
-                // Worker no responde, sigue como antes (CRM).
-                wp_send_json_success($question !== ''
-                    ? '¡Listo! Te respondemos por email en unos minutos (revisa también la carpeta de spam o promociones).'
-                    : '¡Listo! Ya recibimos tu consulta — te vamos a contactar a la brevedad.');
-            } elseif ($channels['form'] === 'crm') {
-                $ok = $this->enviar_a_api_oec($uid, $name, $lastname, $email, $phone, $country, $locale);
-                // v1.5.21: la consulta va también a Lead Journey, que la responde por email con IA (o manda el
-                // brochure si no escribió nada; si la formación está cerrada, además "Avísame cuando abra").
-                // Sin token de Lead Journey, como antes: solo la CRM (y el aviso de apertura si está cerrada).
-                $journey = $ok ? self::consulta_journey($email, $uid, $country, $name, $lastname, $phone, $question) : null;
-                if ($ok && $journey === null && $data && !self::enrollment_open($data)) {
-                    self::notify_journey($email, $uid, $country);
-                }
-                if ($ok) {
-                    // El mensaje de éxito NO se toma de la respuesta de la API externa (venía con "usted"):
-                    // mismo texto que enviar_email_propio().
-                    wp_send_json_success($journey && $question !== ''
+            } elseif ($channels['form'] === 'journey') {
+                // v1.5.65: si atiende OEC, atiende Lead Journey, en comunidades y socios por igual (se dio de baja la
+                // CRM vieja, oas-api /more-info). La IA responde por email (o manda el brochure si no escribió nada) y,
+                // con la formación cerrada, Lead Journey también anota el "Avísame cuando abra".
+                if (self::consulta_journey($email, $uid, $country, $name, $lastname, $phone, $question, $this->utm_from_post()['utm_campaign'])) {
+                    wp_send_json_success($question !== ''
                         ? '¡Listo! Te respondemos por email en unos minutos (revisa también la carpeta de spam o promociones).'
                         : '¡Listo! Ya recibimos tu consulta — te vamos a contactar a la brevedad.');
                 }
-                wp_send_json_error('Error en la comunicación con la API.');
+                wp_send_json_error('No pudimos enviar tu consulta. Intenta de nuevo en unos minutos.');
             } else {
                 wp_send_json_error('Esta formación no recibe consultas por este medio.');
             }
@@ -199,8 +183,6 @@ if (!class_exists('OEC_Ajax')) {
             remove_action('phpmailer_init', $alt);
 
             if ($enviado) {
-                // Mismo texto que enviar_a_api_oec() más abajo — un solo
-                // mensaje de éxito para las dos rutas posibles del formulario.
                 wp_send_json_success('¡Listo! Ya recibimos tu consulta — te vamos a contactar a la brevedad.');
             } else {
                 wp_send_json_error('Hubo un problema al enviar el mensaje. Por favor intenta de nuevo.');
@@ -217,33 +199,6 @@ if (!class_exists('OEC_Ajax')) {
             return $code;
         }
 
-        /**
-         * Envía los datos a la API de OEC (comportamiento original).
-         */
-        private function enviar_a_api_oec($uid, $name, $lastname, $email, $phone, $country, $locale) {
-            $payload = [
-                'uid'          => $uid,
-                'name'         => $name,
-                'lastname'     => $lastname !== '' ? $lastname : '-',
-                'email'        => $email,
-                'country'      => $country,
-                'locale'       => $locale,
-                'phone'        => $phone,
-            ] + $this->utm_from_post();
-
-            $res = wp_remote_post('https://oas-api.onlineeducation.center/api-oas/v1/more-info', [
-                'timeout' => 20,
-                'headers' => [
-                    'X-API-TOKEN'  => (string) get_option('oec_token', ''),
-                    'Content-Type' => 'application/json',
-                ],
-                'body'    => wp_json_encode($payload),
-            ]);
-            $response = is_wp_error($res) ? '' : wp_remote_retrieve_body($res);
-            $data = json_decode((string) $response, true);
-            return isset($data['success']);
-        }
-
         /** Misma regla que la ficha: abierta hasta el final del día de cierre, en la hora del sitio. */
         private static function enrollment_open($data) {
             return !empty($data['enrollment_end'])
@@ -251,100 +206,55 @@ if (!class_exists('OEC_Ajax')) {
         }
 
         /**
-         * Token de journey.oe.center (el mismo que usa el tema para el brochure): constante
-         * OEC_JOURNEY_TOKEN de wp-config, opción del plugin o, si no, la del tema (Tema OEC → Chat IA).
+         * Consulta de la ficha → journey.oe.center/v1/consulta (src/consulta.js del Worker). Devuelve true si el
+         * Worker la tomó (2xx). Nunca va al navegador ningún token.
+         *
+         * Se identifica con el OEC API Token del sitio (X-OEC-Token, el mismo del registro de sitios): el Worker lo
+         * reconoce si el sitio se registró en los últimos 7 días, sea comunidad o socio con "Equipo de Ventas de OEC".
+         * Si responde 401 (el registro todavía no llegó, o venció), el sitio se registra en el momento y se reintenta
+         * una vez. v1.5.65: ya no hace falta un token de Lead Journey aparte.
          */
-        public static function journey_token() {
-            if (defined('OEC_JOURNEY_TOKEN') && OEC_JOURNEY_TOKEN) return (string) OEC_JOURNEY_TOKEN;
-            $t = trim((string) get_option('oec_journey_token', ''));
-            if ($t !== '') return $t;
-            if (function_exists('oec_get_options')) {
-                $opts = oec_get_options();
-                return trim((string) (is_array($opts) ? ($opts['oec_journey_token'] ?? '') : ''));
-            }
-            return '';
-        }
-
-        /** De dónde sale el token ('constant' | 'plugin' | 'theme' | ''), para la pantalla de ajustes. */
-        public static function journey_token_source() {
-            if (defined('OEC_JOURNEY_TOKEN') && OEC_JOURNEY_TOKEN) return 'constant';
-            if (trim((string) get_option('oec_journey_token', '')) !== '') return 'plugin';
-            return self::journey_token() !== '' ? 'theme' : '';
-        }
-
-        /**
-         * POST {OEC_JOURNEY_URL}/v1/notify — "Avísame cuando abra". Del lado del servidor (el token
-         * nunca va al navegador), timeout corto; cualquier fallo solo queda en el log.
-         * Devuelve el código HTTP (0 = sin respuesta), o null si no hay token.
-         */
-        /**
-         * Consulta de la ficha → journey.oe.center/v1/consulta (src/consulta.js del Worker). Devuelve el código HTTP,
-         * o null si el sitio no tiene el token de Lead Journey. Nunca frena el formulario (3 s de espera como máximo).
-         */
-        public static function consulta_journey($email, $uid, $country, $name, $lastname, $phone, $question) {
-            $token = self::journey_token();
-            if ($token === '' || get_option('oec_journey_consulta', '0') !== '1') return null;
-            $body = ['email' => $email, 'training_uid' => $uid, 'name' => $name, 'lastname' => $lastname, 'phone' => $phone, 'question' => $question, 'source' => 'ficha'];
-            $country = strtoupper((string) $country);
-            if (preg_match('/^[A-Z]{2}$/', $country) && $country !== 'XX') $body['country'] = $country;
-            $base = defined('OEC_JOURNEY_URL') ? OEC_JOURNEY_URL : 'https://journey.oe.center';
-            $res  = wp_remote_post(apply_filters('oec_journey_url', $base) . '/v1/consulta', [
-                'timeout' => 3,
-                'headers' => ['Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $token],
-                'body'    => wp_json_encode($body),
-            ]);
-            $code = is_wp_error($res) ? 0 : (int) wp_remote_retrieve_response_code($res);
-            if ($code < 200 || $code >= 300) {
-                error_log('OEC journey: consulta ' . $uid . ' → ' . ($code ?: (is_wp_error($res) ? $res->get_error_message() : 'sin respuesta')));
-                return 0;
-            }
-            return $code;
-        }
-
-        /**
-         * v1.5.27: consulta de la ficha de un socio → journey.oe.center/v1/consulta con el token de oas-api del sitio
-         * (X-OEC-Token, el mismo del registro: OEC_Site_Registry). Devuelve true si el Worker la tomó (2xx).
-         */
-        public static function consulta_journey_partner($email, $uid, $country, $name, $lastname, $phone, $question, $utm_campaign = '') {
-            $token = (string) get_option('oec_token');
-            if ($token === '') return false;
-            $body = ['email' => $email, 'training_uid' => $uid, 'name' => $name, 'lastname' => $lastname, 'phone' => $phone, 'question' => $question, 'source' => 'ficha_socio'];
+        public static function consulta_journey($email, $uid, $country, $name, $lastname, $phone, $question, $utm_campaign = '') {
+            $community = function_exists('oec_credits_system_enabled') && oec_credits_system_enabled();
+            $body = ['email' => $email, 'training_uid' => $uid, 'name' => $name, 'lastname' => $lastname, 'phone' => $phone, 'question' => $question, 'source' => $community ? 'ficha' : 'ficha_socio'];
             // v1.5.57: si llegó por una campaña de Meta Ads del socio (socio-<número>), la venta queda con él 30 días.
             if ($utm_campaign !== '') $body['utm_campaign'] = $utm_campaign;
             $country = strtoupper((string) $country);
             if (preg_match('/^[A-Z]{2}$/', $country) && $country !== 'XX') $body['country'] = $country;
-            $base = defined('OEC_JOURNEY_URL') ? OEC_JOURNEY_URL : 'https://journey.oe.center';
-            $res  = wp_remote_post(apply_filters('oec_journey_url', $base) . '/v1/consulta', [
-                'timeout' => 5,
-                'headers' => ['Content-Type' => 'application/json', 'X-OEC-Token' => $token],
-                'body'    => wp_json_encode($body),
-            ]);
-            $code = is_wp_error($res) ? 0 : (int) wp_remote_retrieve_response_code($res);
+
+            $token = (string) get_option('oec_token', '');
+            if ($token === '') {
+                error_log('OEC journey: consulta ' . $uid . ' sin OEC API Token');
+                return false;
+            }
+            $headers = ['X-OEC-Token' => $token];
+
+            $code = self::post_consulta($body, $headers);
+            if ($code === 401 && class_exists('OEC_Site_Registry') && !get_transient('oec_journey_reregister')) {
+                set_transient('oec_journey_reregister', 1, 10 * MINUTE_IN_SECONDS);
+                $reg = OEC_Site_Registry::register(true, true);
+                if ($reg >= 200 && $reg < 300) $code = self::post_consulta($body, $headers);
+            }
             if ($code < 200 || $code >= 300) {
-                error_log('OEC journey: consulta socio ' . $uid . ' → ' . ($code ?: (is_wp_error($res) ? $res->get_error_message() : 'sin respuesta')));
+                error_log('OEC journey: consulta ' . $uid . ' → ' . ($code ?: 'sin respuesta'));
                 return false;
             }
             return true;
         }
 
-        public static function notify_journey($email, $uid, $country = '') {
-            $token = self::journey_token();
-            if ($token === '') return null;
-            $body = ['email' => $email, 'training_uid' => $uid, 'source' => 'ficha'];
-            $country = strtoupper((string) $country);
-            if (preg_match('/^[A-Z]{2}$/', $country) && $country !== 'XX') $body['country'] = $country;
-
+        /** POST /v1/consulta; devuelve el código HTTP (0 = sin respuesta). */
+        private static function post_consulta(array $body, array $headers) {
             $base = defined('OEC_JOURNEY_URL') ? OEC_JOURNEY_URL : 'https://journey.oe.center';
-            $res  = wp_remote_post(apply_filters('oec_journey_url', $base) . '/v1/notify', [
-                'timeout' => 3,
-                'headers' => ['Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $token],
+            $res  = wp_remote_post(apply_filters('oec_journey_url', $base) . '/v1/consulta', [
+                'timeout' => 8,
+                'headers' => ['Content-Type' => 'application/json'] + $headers,
                 'body'    => wp_json_encode($body),
             ]);
-            $code = is_wp_error($res) ? 0 : (int) wp_remote_retrieve_response_code($res);
-            if ($code < 200 || $code >= 300) {
-                error_log('OEC journey: notify ' . $uid . ' → ' . ($code ?: (is_wp_error($res) ? $res->get_error_message() : 'sin respuesta')));
+            if (is_wp_error($res)) {
+                error_log('OEC journey: consulta → ' . $res->get_error_message());
+                return 0;
             }
-            return $code;
+            return (int) wp_remote_retrieve_response_code($res);
         }
 
         /**

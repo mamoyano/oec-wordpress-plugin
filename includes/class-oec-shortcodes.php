@@ -756,15 +756,11 @@ if (!class_exists('OEC_Shortcodes')) {
                     // ¿El sitio tiene chat con IA? Lo dice el tema (oec-wp-theme) por este filtro; un
                     // sitio de socio o la ficha incrustada no lo tienen y ofrecen WhatsApp.
                     'chat_ia'             => !$embed && (bool) apply_filters('oec_chat_ia_available', false),
-                    // v1.5.21: "Tu consulta" en el formulario, solo si Lead Journey responde las consultas (token + interruptor).
-                    // v1.5.27: también en el sitio de un socio con el chat de Lead Journey (la consulta va a su Worker).
-                    // v1.5.49: y cuando el formulario va al email del socio (NO, con "Email de contacto"): la consulta le llega
-                    // en el email y queda en Lead Journey (OEC_Ajax, rama 'partner').
-                    'consulta_ia'         => (!$embed && ((get_option('oec_journey_consulta', '0') === '1' && class_exists('OEC_Ajax') && OEC_Ajax::journey_token() !== '')
-                        || (class_exists('OEC_Journey_Chat') && OEC_Journey_Chat::active())))
-                        || (($contact['form'] ?? '') === 'partner' && !empty($contact['email'])),
+                    // "Tu consulta" en el formulario. v1.5.65: siempre que haya formulario — si atiende OEC la responde
+                    // Lead Journey con IA; si atiende el socio, le llega en su email (y queda en Lead Journey).
+                    'consulta_ia'         => in_array($contact['form'] ?? 'journey', ['journey', 'partner'], true),
                     // Sin el email de destino: el Twig solo necesita saber qué mostrar.
-                    'contact'             => $contact ? array_diff_key($contact, ['email' => 1]) : ['form' => 'crm', 'whatsapp' => '5493512584960', 'chat' => false, 'csm' => true, 'wa_partner' => false],
+                    'contact'             => $contact ? array_diff_key($contact, ['email' => 1]) : ['form' => 'journey', 'whatsapp' => '5493512584960', 'chat' => false, 'csm' => true, 'wa_partner' => false],
                     // Mismos ítems que el BreadcrumbList JSON-LD (oec-main.php): el hero los muestra visibles.
                     'breadcrumb'          => !$embed && function_exists('oec_training_breadcrumb_items') ? oec_training_breadcrumb_items($data) : [],
                 ],

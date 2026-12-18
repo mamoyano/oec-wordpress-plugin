@@ -3720,3 +3720,31 @@ plantilla no cambia.
 - `includes/class-oec-meta-ads.php`: los porcentajes (90/60) vienen de `ads.oe.center` (`partner_pct` en `state`): no escribirlos acá. Necesita el Worker con ese dato publicado antes.
 - Formulario: diálogo "¿Qué es la atribución?", fecha de comienzo y de cierre con botones que completan "Hasta", casilla "Todos" en países, y qué hacemos con las imágenes y los comentarios. Cuba salió de la lista: Meta no permite anuncios ahí.
 - Detalle: ID de la edición (`te-…`) y, si la campaña ya existía en Meta (`plan.running`), desde qué día cuenta el gasto.
+
+## v1.5.65 — se da de baja la CRM vieja: si atiende OEC, atiende Lead Journey (2026-12-18)
+
+Pedido de Mario y su socio: la CRM vieja (Zoho, alimentada por `oas-api …/api-oas/v1/more-info`) se apaga. **Las
+secciones anteriores que hablan de "formulario a la CRM", `oec_journey_consulta`, "Token de Lead Journey" /
+`journey_token()` / `OEC_JOURNEY_TOKEN`, `notify_journey()`, `consulta_journey_partner()` o `server/zoho/` quedan como
+historia.**
+- `oec_contact_channels()`: `form` es `'journey'` (atiende OEC: comunidades, socios con "Equipo de Ventas de OEC",
+  ficha incrustada de esos), `'partner'` (atiende el socio, a su email) o `''`. Un socio que atiende él y no cargó
+  email ya no tiene formulario (antes iba a la CRM de OEC) y no muestra la foto del CSM de OEC.
+- `OEC_Ajax::consulta_journey()` es la única ruta de OEC: `POST /v1/consulta` con `X-OEC-Token: <oec_token>` en
+  TODOS los sitios. **El plugin ya no tiene token de Lead Journey** (decisión de Mario: alcanza con el OEC API Token):
+  se borraron el campo de Configuración, la opción (se borra al guardar), la constante y la lectura del token del
+  tema. El Worker reconoce el token por el registro de sitios (`communityByToken()` para las comunidades,
+  `partnerByToken()` para los socios con `oec_sales`; visto en los últimos 7 días). Si da 401, el sitio se registra
+  en el momento y reintenta una vez (como mucho cada 10 min, transient `oec_journey_reregister`). Timeout 8 s.
+  **El Worker con `communityByToken` tiene que estar publicado antes que este plugin.**
+- El token de Lead Journey del TEMA (Tema OEC → Chat IA) sigue existiendo para el chat del tema; no tiene que ver.
+- **Sin CRM de respaldo**: si Lead Journey no responde, la persona ve "No pudimos enviar tu consulta. Intenta de nuevo
+  en unos minutos." (el formulario se libera para reintentar) y queda en el `error_log`. El "Avísame cuando abra" lo
+  anota el propio `/v1/consulta` (formación cerrada); ya no se llama a `/v1/notify` desde el plugin.
+- "Tu consulta" (`extra.consulta_ia`) se ve siempre que haya formulario. Se sacó el interruptor "Consultas por email
+  con IA".
+- Se borraron `server/zoho/` (puente de Estadísticas; el de SiteGround hay que apagarlo a mano) y
+  `OEC_ZOHO_CONTACTS_ENDPOINT`.
+- Probado por CLI en oec-test con journey.oe.center simulado: comunidad y socio con OEC (2xx, 401 → registro →
+  reintento, 500), socio con email propio y sin email, formación cerrada; la ficha renderiza con el campo y la
+  pantalla de Configuración sin el token. Worker: `test/community-token.test.mjs` + `consulta` y `partner-consulta`.

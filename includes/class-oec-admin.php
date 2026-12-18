@@ -229,16 +229,10 @@ if (!class_exists('OEC_Admin')) {
                     if ($pixel === null) $pixel_error = true;
                     else update_option(OEC_Meta_Pixel::OPTION, $pixel);
                 }
-                // Token de journey.oe.center (aviso "Avísame cuando abra"). Vacío = se deja el guardado.
-                $jt = trim((string) wp_unslash($_POST['oec_journey_token'] ?? ''));
-                if (!empty($_POST['oec_journey_token_clear'])) {
-                    delete_option('oec_journey_token');
-                } elseif ($jt !== '' && preg_match('/^[A-Za-z0-9_-]{16,200}$/', $jt)) {
-                    update_option('oec_journey_token', $jt, false);
-                }
-                // v1.5.21: las consultas del formulario las responde Lead Journey con IA (apagado por defecto: se prende
-                // después de apagar los emails de "More Info Request" en la CRM, para que no lleguen duplicados).
-                update_option('oec_journey_consulta', isset($_POST['oec_journey_consulta']) ? '1' : '0', false);
+                // v1.5.65: ya no hay interruptor "Consultas por email con IA" ni "Token de Lead Journey": las consultas van
+                // siempre a Lead Journey con el OEC API Token del sitio.
+                delete_option('oec_journey_consulta');
+                delete_option('oec_journey_token');
 
                 // Limpiar caché de API (compatible con multisitio)
                 OEC_Api::clear_cache();
@@ -598,12 +592,7 @@ if (!class_exists('OEC_Admin')) {
                                         </td>
                                     </tr>
                                     <?php
-                                    $jt_src = class_exists('OEC_Ajax') ? OEC_Ajax::journey_token_source() : '';
-                                    // v1.5.28: el token de Lead Journey y "Consultas por email con IA" son de las comunidades (token de
-                                    // servicio de OEC). En un socio no hacen falta: con "Equipo de ventas de OEC" en SÍ, el sitio usa su
-                                    // propio token (OEC API Token) y Lead Journey atiende todo (chat, formulario, WhatsApp).
                                     $is_community = function_exists('oec_credits_system_enabled') && oec_credits_system_enabled();
-                                    $show_jt = $is_community || $jt_src !== '';
                                     ?>
                                     <?php if (!$is_community): ?>
                                     <tr id="oec-journey-chat-status" style="<?php echo $equipo_oec === '1' ? '' : 'display:none;'; ?>">
@@ -632,28 +621,6 @@ if (!class_exists('OEC_Admin')) {
                                         <td>
                                             <input type="text" id="oec_meta_pixel" name="oec_meta_pixel" value="<?php echo esc_attr(get_option(OEC_Meta_Pixel::OPTION, '')); ?>" class="regular-text" inputmode="numeric" autocomplete="off" placeholder="Solo números">
                                             <p class="description">Mide las visitas que llegan a este sitio desde los anuncios de Meta. Es el mismo Pixel que usa tu checkout: si no lo tienes, pídeselo a OEC. Si ya lo instalaste con otro plugin, deja este campo vacío. Después de guardar, vacía la caché del sitio.</p>
-                                        </td>
-                                    </tr>
-                                    <?php endif; ?>
-                                    <?php if ($show_jt): ?>
-                                    <tr>
-                                        <th scope="row">Token de Lead Journey</th>
-                                        <td>
-                                            <input type="password" name="oec_journey_token" value="" class="regular-text" autocomplete="off" placeholder="<?php echo $jt_src ? 'Configurado — vacío para no cambiarlo' : 'Pega el token'; ?>">
-                                            <?php if ($jt_src === 'plugin'): ?><label style="margin-left:8px;"><input type="checkbox" name="oec_journey_token_clear" value="1"> Borrar</label><?php endif; ?>
-                                            <p class="description">Con el token, quien deja sus datos en "Avísame cuando abra inscripciones" (formación cerrada) también queda anotado en journey.oe.center, que le escribe cuando vuelve a abrir. <?php
-                                                if ($jt_src === 'constant') echo 'Ahora se usa la constante <code>OEC_JOURNEY_TOKEN</code> de wp-config.php.';
-                                                elseif ($jt_src === 'theme') echo 'Ahora se usa el token del tema (Tema OEC → Chat IA).';
-                                                elseif ($jt_src === 'plugin') echo 'Ahora se usa el token guardado acá.';
-                                                else echo 'Sin token, el formulario sigue llegando solo a la CRM.';
-                                            ?></p>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <th scope="row">Consultas por email con IA</th>
-                                        <td>
-                                            <label><input type="checkbox" name="oec_journey_consulta" value="1" <?php checked(get_option('oec_journey_consulta', '0'), '1'); ?>> Que Lead Journey responda las consultas del formulario de la ficha</label>
-                                            <p class="description">Con el token cargado, la consulta escrita la responde la IA por email en unos minutos (y si no escribió nada, le llega el brochure). La CRM la sigue recibiendo igual. Prendelo después de apagar los emails de "More Info Request" en la CRM: si no, la persona recibe los dos.</p>
                                         </td>
                                     </tr>
                                     <?php endif; ?>
