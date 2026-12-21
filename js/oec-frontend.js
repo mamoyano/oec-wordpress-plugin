@@ -352,7 +352,12 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!window.OEC_EMBED) return;
     document.addEventListener('click', function (e) {
         var a = e.target.closest && e.target.closest('a[href]');
-        if (!a || a.target) return;
+        if (!a) return;
+        // Llegó por la campaña de Meta Ads de un socio: el WhatsApp de OEC lleva el número de la campaña, para que
+        // Lead Journey deje a la persona atribuida al socio.
+        var camp = window.oecCampaign && window.oecCampaign.get().utm_campaign;
+        if (/^socio-\d{1,9}$/.test(camp || '') && a.hostname === 'journey.oe.center' && a.pathname === '/wa/ficha' && a.search.indexOf('&c=') === -1) a.search += '&c=' + camp;
+        if (a.target) return;
         var href = a.getAttribute('href') || '';
         if (href.charAt(0) === '#' || /^javascript:/i.test(href)) return;
         if (a.pathname && a.pathname.indexOf('/formacion-incrustada/') !== -1 && a.host === location.host) return;

@@ -3748,3 +3748,13 @@ historia.**
 - Probado por CLI en oec-test con journey.oe.center simulado: comunidad y socio con OEC (2xx, 401 → registro →
   reintento, 500), socio con email propio y sin email, formación cerrada; la ficha renderiza con el campo y la
   pantalla de Configuración sin el token. Worker: `test/community-token.test.mjs` + `consulta` y `partner-consulta`.
+
+## v1.5.66 — campañas de Meta Ads de socios sin WordPress (2026-12-21)
+
+Los socios sin plugin piden campañas desde dashboard.onlineeducation.center. Con atribución, el anuncio lleva a la ficha
+incrustada de la comunidad, que inscribe en el checkout del socio. Dos detalles del plugin:
+- **Brochure con `?socio=1`** (lo pide el Worker de Lead Journey): inscripción con `register` (el campus del socio), enlaces a
+  `/formacion-incrustada/` y sin mencionar el chat. Con un plugin anterior, el PDF sale con el checkout de la comunidad.
+- **Ficha incrustada**: si la persona llegó con `utm_campaign=socio-<número>`, el botón de WhatsApp de OEC
+  (`journey.oe.center/wa/ficha`) suma `&c=socio-<número>` y Lead Journey la deja atribuida al socio.
+La consulta por formulario ya mandaba el `utm_campaign`.

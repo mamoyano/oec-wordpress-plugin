@@ -84,9 +84,14 @@ if (!class_exists('OEC_Brochure')) {
             $today    = current_time('Y-m-d');
             $open     = !empty($data['enrollment_end']) && substr((string) $data['enrollment_end'], 0, 10) >= $today;
             $in_comm  = function_exists('oec_is_community_site') && oec_is_community_site($data['community'] ?? '');
+            // ?socio=1: lo pide Lead Journey para quien llegó por la campaña de Meta Ads de un socio sin WordPress. Se inscribe en el
+            // checkout del socio y vuelve a la ficha incrustada, igual que en esa ficha.
+            $partner  = ($_GET['socio'] ?? '') === '1';
+            if ($partner) $in_comm = false;
             $enroll   = $in_comm ? ($data['register_url'] ?? '') : ($data['register'] ?? '');
-            $contact  = function_exists('oec_contact_channels') ? oec_contact_channels($data, false, $open) : null;
+            $contact  = function_exists('oec_contact_channels') ? oec_contact_channels($data, $partner, $open) : null;
             $ficha    = self::ficha_url($data);
+            if ($partner) $ficha = str_replace('/formacion/', '/formacion-incrustada/', $ficha);
             $sync     = strtoupper((string) ($data['synchronicity'] ?? ''));
             $force    = !empty($data['force_contact']);
 
@@ -123,7 +128,7 @@ if (!class_exists('OEC_Brochure')) {
                 'whatsapp'  => $whatsapp,
                 'whatsapp_link'    => $wa_link,
                 'whatsapp_display' => $wa_display,
-                'chat_ia'   => (bool) apply_filters('oec_chat_ia_available', false),
+                'chat_ia'   => !$partner && (bool) apply_filters('oec_chat_ia_available', false),
                 'partner_email' => ($contact && ($contact['form'] ?? '') === 'partner') ? ($contact['email'] ?? '') : '',
             ]);
         }
